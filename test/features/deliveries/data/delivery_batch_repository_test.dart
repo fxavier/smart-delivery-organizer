@@ -2,7 +2,10 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_delivery_organizer/core/database/app_database.dart';
 import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
+import 'package:smart_delivery_organizer/features/buildings/data/building_repository_impl.dart';
 import 'package:smart_delivery_organizer/features/deliveries/data/delivery_batch_repository_impl.dart';
+import 'package:smart_delivery_organizer/features/parcels/data/parcel_repository_impl.dart';
+import 'package:smart_delivery_organizer/features/parcels/domain/parcel.dart';
 
 import '../../../core/database/test_clock.dart';
 
@@ -58,5 +61,70 @@ void main() {
 
   test('activating an unknown batch fails with NotFoundException', () {
     expect(batches.setActive('missing'), throwsA(isA<NotFoundException>()));
+  });
+
+  group('delete', () {
+    ParcelDraft draft(String tracking, String number) => ParcelDraft(
+      trackingNumber: tracking,
+      recipientName: 'Ana Silva',
+      street: 'Rua Augusta',
+      buildingNumber: number,
+      postalCode: '1100-053',
+      city: 'Lisboa',
+    );
+
+    test('removes the batch, its parcels and orphaned buildings', () async {
+      final parcels = ParcelRepositoryImpl(db);
+      final buildings = BuildingRepositoryImpl(db);
+      final keep = await batches.create(name: 'Manter', deliveryDate: day);
+      final drop = await batches.create(name: 'Apagar', deliveryDate: day);
+      await parcels.create(draft('KEEP', '10'), batchId: keep.id);
+      final shared = await parcels.create(
+        draft('SHARED', '10'),
+        batchId: drop.id,
+      );
+      final only = await parcels.create(draft('ONLY', '12'), batchId: drop.id);
+
+      await batches.delete(drop.id);
+
+      expect((await batches.watchAll().first).map((b) => b.id), [keep.id]);
+      expect(await parcels.getById(shared.id), isNull);
+      expect(await parcels.getById(only.id), isNull);
+      expect(await parcels.findByTrackingNumber('KEEP'), isNotNull);
+      expect((await buildings.getAll()).map((b) => b.buildingNumber), ['10']);
+    });
+
+    test('clears the active slot when the active batch is deleted', () async {
+      final a = await batches.create(name: 'A', deliveryDate: day);
+
+      await batches.delete(a.id);
+
+      expect(await batches.watchActive().first, isNull);
+      final b = await batches.create(name: 'B', deliveryDate: day);
+      expect(await batches.watchActive().first, b);
+    });
+
+    test('keeps the active batch when another one is deleted', () async {
+      final a = await batches.create(name: 'A', deliveryDate: day);
+      final b = await batches.create(name: 'B', deliveryDate: day);
+
+      await batches.delete(b.id);
+
+      expect(await batches.watchActive().first, a);
+    });
+
+    test('lets a deleted tracking number be scanned again', () async {
+      final parcels = ParcelRepositoryImpl(db);
+      final a = await batches.create(name: 'A', deliveryDate: day);
+      await parcels.create(draft('PT1', '10'), batchId: a.id);
+
+      await batches.delete(a.id);
+      final b = await batches.create(name: 'B', deliveryDate: day);
+
+      expect(
+        (await parcels.create(draft('PT1', '10'), batchId: b.id)).batchId,
+        b.id,
+      );
+    });
   });
 }

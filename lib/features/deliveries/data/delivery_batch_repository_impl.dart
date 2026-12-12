@@ -80,7 +80,23 @@ class DeliveryBatchRepositoryImpl implements DeliveryBatchRepository {
   );
 
   @override
-  Future<void> delete(String batchId) => throw UnimplementedError();
+  Future<void> delete(String batchId) => guardDb(
+    () => _db.transaction(() async {
+      // Parcels go with the batch through ON DELETE CASCADE.
+      await (_db.delete(_db.deliveryBatches)
+        ..where((b) => b.id.equals(batchId))).go();
+      final p = _db.parcels;
+      final referenced =
+          _db.selectOnly(p)
+            ..addColumns([p.buildingId])
+            ..where(p.buildingId.isNotNull());
+      await (_db.delete(_db.buildings)
+        ..where((b) => b.id.isNotInQuery(referenced))).go();
+      await (_db.delete(
+        _db.appSettings,
+      )..where((s) => s.key.equals(_activeKey) & s.value.equals(batchId))).go();
+    }),
+  );
 
   SimpleSelectStatement<$DeliveryBatchesTable, DeliveryBatchRow> _batchRow(
     String id,
