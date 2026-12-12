@@ -12,24 +12,29 @@ class ActiveBatchParcels {
   ActiveBatchParcels({
     required DeliveryBatchRepository batches,
     required ParcelRepository parcels,
-    required void Function(DeliveryBatch? batch, List<Parcel> parcels) onData,
-    required void Function(Object error) onError,
-  }) {
-    _batchSub = batches.watchActive().listen((batch) {
-      unawaited(_parcelSub?.cancel());
-      _parcelSub = null;
-      if (batch == null) {
-        onData(null, const []);
-        return;
-      }
-      _parcelSub = parcels
-          .watchByBatch(batch.id)
-          .listen((list) => onData(batch, list), onError: onError);
-    }, onError: onError);
+    required this.onData,
+    required this.onError,
+  }) : _parcels = parcels {
+    _batchSub = batches.watchActive().listen(_onBatch, onError: onError);
   }
 
+  final ParcelRepository _parcels;
+  final void Function(DeliveryBatch? batch, List<Parcel> parcels) onData;
+  final void Function(Object error) onError;
   late final StreamSubscription<DeliveryBatch?> _batchSub;
   StreamSubscription<List<Parcel>>? _parcelSub;
+
+  void _onBatch(DeliveryBatch? batch) {
+    unawaited(_parcelSub?.cancel());
+    _parcelSub = null;
+    if (batch == null) {
+      onData(null, const []);
+      return;
+    }
+    _parcelSub = _parcels
+        .watchByBatch(batch.id)
+        .listen((list) => onData(batch, list), onError: onError);
+  }
 
   Future<void> cancel() async {
     await _batchSub.cancel();
