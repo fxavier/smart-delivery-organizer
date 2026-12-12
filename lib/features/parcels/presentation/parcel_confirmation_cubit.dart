@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../deliveries/domain/delivery_batch_repository.dart';
 import '../../scanning/domain/extraction/extracted_parcel_data.dart';
+import '../../scanning/domain/extraction/floor_extractor.dart';
 import '../../scanning/domain/scan_draft.dart';
 import '../domain/parcel.dart';
 import '../domain/parcel_repository.dart';
@@ -154,6 +155,30 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
     );
   }
 
+  /// Floor as typed ('R/C', '2 Esq') → canonical form (see floor.dart), so
+  /// grouping orders it correctly. A typed apartment wins over one found in
+  /// the floor text.
+  static ParcelDraft _withCanonicalFloor(ParcelDraft d) {
+    final info = const FloorExtractor().canonicalise(d.floor ?? '');
+    final typedApartment = d.apartment?.trim();
+    return ParcelDraft(
+      trackingNumber: d.trackingNumber,
+      barcodeFormat: d.barcodeFormat,
+      recipientName: d.recipientName,
+      street: d.street,
+      buildingNumber: d.buildingNumber,
+      postalCode: d.postalCode,
+      city: d.city,
+      floor: info.floor,
+      apartment:
+          (typedApartment == null || typedApartment.isEmpty)
+              ? info.apartment
+              : typedApartment,
+      entrance: d.entrance,
+      requiresReview: d.requiresReview,
+    );
+  }
+
   static ParcelField _toParcelField(ExtractionField f) => switch (f) {
     ExtractionField.recipientName => ParcelField.recipientName,
     ExtractionField.street => ParcelField.street,
@@ -200,12 +225,13 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
     ParcelConfirmationState next;
     try {
       final Parcel saved;
+      final draft = _withCanonicalFloor(state.draft);
       if (_parcelId case final id?) {
-        saved = await _parcels.updateDetails(id, state.draft);
+        saved = await _parcels.updateDetails(id, draft);
       } else {
         final batch = await _batches!.watchActive().first;
         if (batch == null) throw const NoActiveBatchException();
-        saved = await _parcels.create(state.draft, batchId: batch.id);
+        saved = await _parcels.create(draft, batchId: batch.id);
       }
       next = state.copyWith(status: ConfirmationStatus.saved, saved: saved);
     } on AppException catch (e) {
@@ -213,7 +239,8 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
     } catch (e) {
       next = state.copyWith(
         status: ConfirmationStatus.failure,
-        failure: DatabaseException('$e'),
+        // Type only: messages may carry parcel data.
+        failure: DatabaseException(e.runtimeType.toString()),
       );
     }
     // A confirmed save always completes; only the UI update is skipped.

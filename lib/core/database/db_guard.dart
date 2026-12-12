@@ -20,12 +20,16 @@ Future<T> guardDb<T>(
     return await body();
   } on AppException {
     rethrow;
-  } on Exception catch (e) {
-    throw translateDbError(e, trackingNumber: trackingNumber);
-  } on Error catch (e) {
+  } on Exception catch (e, st) {
+    Error.throwWithStackTrace(
+      translateDbError(e, trackingNumber: trackingNumber),
+      st,
+    );
+  } on Error catch (e, st) {
     // e.g. StateError from drift on a closed database: still a storage
-    // failure for the courier. Only the type is kept (messages may hold data).
-    throw DatabaseException(e.runtimeType.toString());
+    // failure for the courier. Only the type is kept (messages may hold data);
+    // the original stack trace is kept so programming bugs stay diagnosable.
+    Error.throwWithStackTrace(DatabaseException(e.runtimeType.toString()), st);
   }
 }
 

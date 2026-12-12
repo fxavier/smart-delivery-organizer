@@ -1,5 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../features/deliveries/presentation/dashboard_screen.dart';
+import '../features/deliveries/presentation/delivery_batch_screen.dart';
+import '../features/deliveries/presentation/delivery_groups_screen.dart';
+import '../features/parcels/presentation/parcel_confirmation_screen.dart';
+import '../features/parcels/presentation/parcel_details_screen.dart';
+import '../features/scanning/domain/scan_draft.dart';
+import '../features/scanning/presentation/scanner_page.dart';
+import 'di.dart';
+import '../features/settings/presentation/settings_screen.dart';
+
 /// Route names. Arguments per route are documented next to each name.
 abstract final class Routes {
   static const dashboard = '/';
@@ -16,11 +26,23 @@ abstract final class Routes {
 }
 
 Route<dynamic> onGenerateRoute(RouteSettings settings) {
-  return MaterialPageRoute<void>(
-    settings: settings,
-    builder:
-        (_) => const Scaffold(
-          body: Center(child: Text('Smart Delivery Organizer')),
-        ),
-  );
+  final args = settings.arguments;
+  final Widget page = switch (settings.name) {
+    Routes.confirmParcel when args is ScanDraft =>
+      ParcelConfirmationScreen.create(args),
+    Routes.parcelDetails when args is String => ParcelDetailsScreen.create(
+      args,
+    ),
+    Routes.scanner => ScannerPage(
+      ocrService: getIt(),
+      extractor: getIt(),
+      parcelRepository: getIt(),
+      scanLogRepository: getIt(),
+    ),
+    Routes.groups => DeliveryGroupsScreen.create(),
+    Routes.batches => DeliveryBatchScreen.create(),
+    Routes.settings => const SettingsScreen(),
+    _ => DashboardScreen.create(),
+  };
+  return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
 }

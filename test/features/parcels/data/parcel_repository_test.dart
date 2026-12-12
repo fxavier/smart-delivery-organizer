@@ -236,6 +236,26 @@ void main() {
       );
     });
 
+    test('rejects a change the status rules forbid', () async {
+      final saved = await parcels.create(draft(), batchId: batchId);
+      await parcels.updateStatus(saved.id, ParcelStatus.delivered);
+
+      await expectLater(
+        parcels.updateStatus(saved.id, ParcelStatus.failed),
+        throwsA(isA<InvalidStatusChangeException>()),
+      );
+      expect((await parcels.getById(saved.id))!.status, ParcelStatus.delivered);
+    });
+
+    test('setting the current status again is a no-op', () async {
+      final saved = await parcels.create(draft(), batchId: batchId);
+      await parcels.updateStatus(saved.id, ParcelStatus.delivered);
+
+      await parcels.updateStatus(saved.id, ParcelStatus.delivered);
+
+      expect((await parcels.getById(saved.id))!.status, ParcelStatus.delivered);
+    });
+
     test('fails with NotFoundException for an unknown parcel', () {
       expect(
         parcels.updateStatus('missing', ParcelStatus.delivered),

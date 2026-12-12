@@ -7,6 +7,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../buildings/domain/building_matcher.dart';
 import '../domain/parcel.dart';
 import '../domain/parcel_repository.dart';
+import '../domain/parcel_status_rules.dart';
 
 class ParcelRepositoryImpl implements ParcelRepository {
   ParcelRepositoryImpl(
@@ -114,8 +115,17 @@ class ParcelRepositoryImpl implements ParcelRepository {
   }
 
   @override
-  Future<void> updateStatus(String id, ParcelStatus status) =>
-      guardDb(() => _updateOne(id, ParcelsCompanion(status: Value(status))));
+  Future<void> updateStatus(String id, ParcelStatus status) => guardDb(
+    () => _db.transaction(() async {
+      final current = await _byId(id).getSingleOrNull();
+      if (current == null) throw const NotFoundException('encomenda');
+      if (current.status == status) return; // idempotent
+      if (!canChangeStatus(current.status, status)) {
+        throw const InvalidStatusChangeException();
+      }
+      await _updateOne(id, ParcelsCompanion(status: Value(status)));
+    }),
+  );
 
   @override
   Future<void> reassignBuilding(String parcelId, String? buildingId) => guardDb(

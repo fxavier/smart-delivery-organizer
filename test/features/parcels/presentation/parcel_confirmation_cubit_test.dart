@@ -255,6 +255,52 @@ void main() {
       await active.close();
     },
   );
+
+  group('courier-typed floor is stored in canonical form', () {
+    ParcelDraft typed(String floor, {String? apartment}) => ParcelDraft(
+      trackingNumber: 'PT123',
+      recipientName: 'Ana Silva',
+      street: 'Rua da Sofia',
+      buildingNumber: '10',
+      postalCode: '3000-123',
+      city: 'Coimbra',
+      floor: floor,
+      apartment: apartment,
+    );
+
+    Future<ParcelDraft> savedDraftFor(ParcelDraft draft) async {
+      when(
+        () => parcels.create(any(), batchId: any(named: 'batchId')),
+      ).thenAnswer((_) async => parcel('p1'));
+      final cubit = build()..changed(draft);
+      await cubit.save();
+      return verify(
+            () => parcels.create(captureAny(), batchId: 'b1'),
+          ).captured.single
+          as ParcelDraft;
+    }
+
+    test('"R/C" → RC', () async {
+      expect((await savedDraftFor(typed('R/C'))).floor, 'RC');
+    });
+
+    test('"2 Esq" with no apartment → floor 2, apartment ESQ', () async {
+      final saved = await savedDraftFor(typed('2 Esq'));
+      expect(saved.floor, '2');
+      expect(saved.apartment, 'ESQ');
+    });
+
+    test('a typed apartment is kept over the one in the floor text', () async {
+      final saved = await savedDraftFor(typed('2 Esq', apartment: 'B'));
+      expect(saved.floor, '2');
+      expect(saved.apartment, 'B');
+    });
+
+    test('canonical values stay unchanged; blank → unknown', () async {
+      expect((await savedDraftFor(typed('CAVE2'))).floor, 'CAVE2');
+      expect((await savedDraftFor(typed('  '))).floor, isNull);
+    });
+  });
 }
 
 extension on ParcelDraft {

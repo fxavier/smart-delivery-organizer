@@ -59,6 +59,12 @@ class NoActiveBatchException extends AppException {
   String get message => 'Crie ou selecione um lote de entregas primeiro.';
 }
 
+class InvalidStatusChangeException extends AppException {
+  const InvalidStatusChangeException();
+  @override
+  String get message => 'Esta alteração de estado não é permitida.';
+}
+
 class NotFoundException extends AppException {
   const NotFoundException(this.what);
   final String what;
