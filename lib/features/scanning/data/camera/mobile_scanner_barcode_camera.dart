@@ -56,8 +56,12 @@ class MobileScannerBarcodeCamera implements BarcodeCamera {
   @override
   Future<void> stop() => controller.stop();
 
+  /// No-op until the camera is initialised (the controller throws then).
   @override
-  Future<void> toggleTorch() => controller.toggleTorch();
+  Future<void> toggleTorch() async {
+    if (!controller.value.isInitialized) return;
+    await controller.toggleTorch();
+  }
 
   @override
   Future<void> dispose() => controller.dispose();
