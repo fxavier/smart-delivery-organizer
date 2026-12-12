@@ -178,6 +178,7 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
       return;
     }
     emit(state.copyWith(status: ConfirmationStatus.saving, showErrors: true));
+    ParcelConfirmationState next;
     try {
       final Parcel saved;
       if (_parcelId case final id?) {
@@ -185,18 +186,18 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
       } else {
         final batch = await _batches!.watchActive().first;
         if (batch == null) throw const NoActiveBatchException();
+        if (isClosed) return;
         saved = await _parcels.create(state.draft, batchId: batch.id);
       }
-      emit(state.copyWith(status: ConfirmationStatus.saved, saved: saved));
+      next = state.copyWith(status: ConfirmationStatus.saved, saved: saved);
     } on AppException catch (e) {
-      emit(state.copyWith(status: ConfirmationStatus.failure, failure: e));
+      next = state.copyWith(status: ConfirmationStatus.failure, failure: e);
     } catch (e) {
-      emit(
-        state.copyWith(
-          status: ConfirmationStatus.failure,
-          failure: DatabaseException('$e'),
-        ),
+      next = state.copyWith(
+        status: ConfirmationStatus.failure,
+        failure: DatabaseException('$e'),
       );
     }
+    if (!isClosed) emit(next);
   }
 }

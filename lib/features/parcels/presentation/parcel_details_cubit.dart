@@ -58,27 +58,27 @@ class ParcelDetailsCubit extends Cubit<ParcelDetailsState> {
   /// Candidate buildings for manual reassignment.
   Future<List<Building>> buildings() => _buildings.getAll();
 
+  /// Runs [action], then reloads the parcel. Never emits once closed.
   Future<void> _run(Future<void> Function() action) async {
     if (state.parcel != null) {
       emit(ParcelDetailsState(parcel: state.parcel, busy: true));
     }
+    ParcelDetailsState next;
     try {
       await action();
       final parcel = await _parcels.getById(parcelId);
-      emit(
-        parcel == null
-            ? const ParcelDetailsState(error: NotFoundException('encomenda'))
-            : ParcelDetailsState(parcel: parcel),
-      );
+      next =
+          parcel == null
+              ? const ParcelDetailsState(error: NotFoundException('encomenda'))
+              : ParcelDetailsState(parcel: parcel);
     } on AppException catch (e) {
-      emit(ParcelDetailsState(parcel: state.parcel, error: e));
+      next = ParcelDetailsState(parcel: state.parcel, error: e);
     } catch (e) {
-      emit(
-        ParcelDetailsState(
-          parcel: state.parcel,
-          error: DatabaseException('$e'),
-        ),
+      next = ParcelDetailsState(
+        parcel: state.parcel,
+        error: DatabaseException('$e'),
       );
     }
+    if (!isClosed) emit(next);
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -193,6 +194,24 @@ void main() {
       verify(() => parcels.updateDetails('p1', saved.toDraft())).called(1);
     },
   );
+
+  test('does not emit when closed while saving', () async {
+    final pendingSave = Completer<Parcel>();
+    when(
+      () => parcels.create(any(), batchId: any(named: 'batchId')),
+    ).thenAnswer((_) => pendingSave.future);
+    final cubit = build();
+    final states = <ParcelConfirmationState>[];
+    cubit.stream.listen(states.add);
+
+    final save = cubit.save();
+    await pumpEventQueue();
+    await cubit.close();
+    pendingSave.complete(saved);
+
+    await expectLater(save, completes);
+    expect(states.map((s) => s.status), [ConfirmationStatus.saving]);
+  });
 }
 
 extension on ParcelDraft {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -115,4 +116,19 @@ void main() {
           ParcelDetailsState(parcel: pending, error: const DatabaseException()),
         ],
   );
+
+  test('does not emit when closed while loading', () async {
+    final pendingLoad = Completer<Parcel?>();
+    when(() => parcels.getById('p1')).thenAnswer((_) => pendingLoad.future);
+    final cubit = build();
+    final states = <ParcelDetailsState>[];
+    cubit.stream.listen(states.add);
+
+    final load = cubit.load();
+    await cubit.close();
+    pendingLoad.complete(pending);
+
+    await expectLater(load, completes);
+    expect(states, isEmpty);
+  });
 }

@@ -84,12 +84,15 @@ class DeliveryBatchCubit extends Cubit<DeliveryBatchState> {
     }
   }
 
-  void _fail(Object e) => emit(
-    state.copyWith(
-      loading: false,
-      error: e is AppException ? e : DatabaseException('$e'),
-    ),
-  );
+  void _fail(Object e) {
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        loading: false,
+        error: e is AppException ? e : DatabaseException('$e'),
+      ),
+    );
+  }
 
   @override
   Future<void> close() async {

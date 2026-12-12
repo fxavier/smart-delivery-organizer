@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -96,4 +97,20 @@ void main() {
     },
     verify: (c) => expect(c.state.error, const DatabaseException()),
   );
+
+  test('does not emit when closed while a write is pending', () async {
+    final pendingDelete = Completer<void>();
+    when(() => batches.delete(any())).thenAnswer((_) => pendingDelete.future);
+    final cubit = DeliveryBatchCubit(batches);
+    await pumpEventQueue();
+    final states = <DeliveryBatchState>[];
+    cubit.stream.listen(states.add);
+
+    final delete = cubit.delete('b1');
+    await cubit.close();
+    pendingDelete.completeError(const DatabaseException());
+
+    await expectLater(delete, completes);
+    expect(states, isEmpty);
+  });
 }
