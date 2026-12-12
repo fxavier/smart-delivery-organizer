@@ -24,6 +24,12 @@ void main() {
       expect(x('3ª cave').floor, 'CAVE3');
     });
 
+    test('negative floors are caves, never positive floors', () {
+      expect(x('Piso -1').floor, 'CAVE');
+      expect(x('piso - 2').floor, 'CAVE2');
+      expect(x('Rua Teste 10 Piso -1').floor, 'CAVE');
+    });
+
     test('loja and sobreloja are distinct', () {
       expect(x('Loja').floor, 'LOJA');
       expect(x('Sobreloja').floor, 'SOBRELOJA');

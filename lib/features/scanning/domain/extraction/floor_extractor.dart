@@ -50,6 +50,10 @@ class FloorExtractor {
   static final _numbered = RegExp(
     r'\b(\d{1,2})\s+(?:ORD\b|ANDAR\b|(?=(?:ESQ|ESQUERDO|ESQUERDA|DTO|DT|DTA|DIR|DIREITO|DIREITA|FRENTE|FRT|FTE|TRAS)\b))',
   );
+  static final _negative = RegExp(
+    r'\b(?:piso|andar)\s*-\s*(\d)\b',
+    caseSensitive: false,
+  );
   static final _andarN = RegExp(r'\b(?:ANDAR|PISO)\s+(\d{1,2})\b');
   static final _letterAfterFloor = RegExp(
     r'\b\d{1,2}\s+(?:ORD\s+|ANDAR\s+)([A-Z])\b',
@@ -62,8 +66,13 @@ class FloorExtractor {
 
   /// Uppercase, no diacritics; ordinal marks ('º', 'ª', '.º') become the
   /// token 'ORD' so '3º' and '3' stay distinguishable.
-  String _prepare(String text) =>
-      _n.text(text.replaceAll(RegExp(r'\.?\s*[º°ª]'), ' ORD '));
+  /// Negative floors ('Piso -1') become cave levels ('1 CAVE') first, since
+  /// normalisation drops the minus sign.
+  String _prepare(String text) => _n.text(
+    text
+        .replaceAllMapped(_negative, (m) => ' ${m[1]} CAVE ')
+        .replaceAll(RegExp(r'\.?\s*[º°ª]'), ' ORD '),
+  );
 
   String? _floor(String t) {
     final cave = _cave.firstMatch(t);
