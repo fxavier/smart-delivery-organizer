@@ -1,0 +1,250 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:smart_delivery_organizer/app/router.dart';
+import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
+import 'package:smart_delivery_organizer/features/scanning/domain/scan_draft.dart';
+import 'package:smart_delivery_organizer/features/scanning/presentation/scanner_cubit.dart';
+import 'package:smart_delivery_organizer/features/scanning/presentation/scanner_screen.dart';
+import 'package:smart_delivery_organizer/features/scanning/presentation/scanner_state.dart';
+
+class _MockScannerCubit extends MockCubit<ScannerState>
+    implements ScannerCubit {}
+
+void main() {
+  late _MockScannerCubit cubit;
+  late List<RouteSettings> pushed;
+
+  setUp(() {
+    cubit = _MockScannerCubit();
+    pushed = [];
+    when(() => cubit.start()).thenAnswer((_) async {});
+    when(() => cubit.toggleTorch()).thenAnswer((_) async {});
+    when(() => cubit.onAppPaused()).thenAnswer((_) async {});
+    when(() => cubit.onAppResumed()).thenAnswer((_) async {});
+    when(() => cubit.openLabelCamera()).thenAnswer((_) async {});
+    when(() => cubit.captureLabel()).thenAnswer((_) async {});
+    when(() => cubit.continueWithoutPhoto()).thenAnswer((_) async {});
+    when(() => cubit.resumeScanning()).thenAnswer((_) async {});
+    when(() => cubit.submitManualTracking(any())).thenAnswer((_) async => true);
+  });
+
+  Future<void> pump(WidgetTester tester, ScannerState state) async {
+    when(() => cubit.state).thenReturn(state);
+    await tester.pumpWidget(
+      MaterialApp(
+        onGenerateRoute: (settings) {
+          pushed.add(settings);
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder:
+                (_) =>
+                    settings.name == Routes.confirmParcel
+                        ? const Text('confirm-page')
+                        : BlocProvider<ScannerCubit>.value(
+                          value: cubit,
+                          child: ScannerScreen(
+                            barcodePreview: (_) => const Text('fake-barcode'),
+                            labelPreview: (_) => const Text('fake-label'),
+                          ),
+                        ),
+          );
+        },
+      ),
+    );
+    await tester.pump();
+  }
+
+  group('scanning', () {
+    testWidgets(
+      'shows the live preview, pt-PT guidance, torch and manual entry',
+      (tester) async {
+        await pump(tester, const ScannerScanning());
+
+        expect(find.text('fake-barcode'), findsOneWidget);
+        expect(
+          find.text('Aponte a câmara para o código de barras da etiqueta.'),
+          findsOneWidget,
+        );
+        expect(find.text('Introduzir manualmente'), findsOneWidget);
+        verify(() => cubit.start()).called(1);
+
+        await tester.tap(find.byTooltip('Lanterna'));
+        verify(() => cubit.toggleTorch()).called(1);
+      },
+    );
+
+    testWidgets('app going to background is forwarded to the cubit', (
+      tester,
+    ) async {
+      await pump(tester, const ScannerScanning());
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      verify(() => cubit.onAppPaused()).called(greaterThanOrEqualTo(1));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      verify(() => cubit.onAppResumed()).called(1);
+    });
+  });
+
+  group('manual entry dialog', () {
+    testWidgets('rejects an invalid number with a pt-PT message', (
+      tester,
+    ) async {
+      await pump(tester, const ScannerScanning());
+      await tester.tap(find.text('Introduzir manualmente'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'ab');
+      await tester.tap(find.text('Confirmar'));
+      await tester.pump();
+
+      expect(
+        find.text('Introduza entre 6 e 40 letras ou algarismos.'),
+        findsOneWidget,
+      );
+      verifyNever(() => cubit.submitManualTracking(any()));
+    });
+
+    testWidgets('submits the normalised number and closes', (tester) async {
+      await pump(tester, const ScannerScanning());
+      await tester.tap(find.text('Introduzir manualmente'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), ' ab123456 ');
+      await tester.tap(find.text('Confirmar'));
+      await tester.pumpAndSettle();
+
+      verify(() => cubit.submitManualTracking('AB123456')).called(1);
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+  });
+
+  group('after a barcode', () {
+    testWidgets(
+      'a new tracking number offers photo or continue without photo',
+      (tester) async {
+        await pump(
+          tester,
+          const ScannerBarcodeDetected(
+            trackingNumber: '05123456789012',
+            format: 'code128',
+            isDuplicate: false,
+          ),
+        );
+
+        expect(find.text('Código lido: 05123456789012'), findsOneWidget);
+        expect(find.text('Continuar sem foto'), findsOneWidget);
+
+        await tester.tap(find.text('Fotografar etiqueta'));
+        verify(() => cubit.openLabelCamera()).called(1);
+
+        await tester.tap(find.text('Continuar sem foto'));
+        verify(() => cubit.continueWithoutPhoto()).called(1);
+      },
+    );
+
+    testWidgets('a duplicate cannot proceed', (tester) async {
+      await pump(
+        tester,
+        const ScannerBarcodeDetected(
+          trackingNumber: '05123456789012',
+          format: 'code128',
+          isDuplicate: true,
+        ),
+      );
+
+      expect(
+        find.text('A encomenda 05123456789012 já foi registada.'),
+        findsOneWidget,
+      );
+      expect(find.text('Fotografar etiqueta'), findsNothing);
+      expect(find.text('Continuar sem foto'), findsNothing);
+
+      await tester.tap(find.text('Ler outra encomenda'));
+      verify(() => cubit.resumeScanning()).called(1);
+    });
+  });
+
+  group('label photo', () {
+    testWidgets('capturing shows the label preview and a shutter', (
+      tester,
+    ) async {
+      await pump(tester, const ScannerCapturingLabel());
+
+      expect(find.text('fake-label'), findsOneWidget);
+      expect(find.text('fake-barcode'), findsNothing);
+      expect(find.byTooltip('Lanterna'), findsNothing);
+
+      await tester.tap(find.text('Tirar foto'));
+      verify(() => cubit.captureLabel()).called(1);
+    });
+
+    testWidgets('processing shows progress text', (tester) async {
+      await pump(tester, const ScannerProcessingOcr());
+
+      expect(find.text('A ler a etiqueta…'), findsOneWidget);
+    });
+  });
+
+  group('failures', () {
+    testWidgets('permission denied explains and still allows manual entry', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const ScannerFailure(
+          CameraPermissionDeniedException(),
+          recoverable: false,
+        ),
+      );
+
+      expect(
+        find.textContaining('Autorize a câmara nas definições'),
+        findsOneWidget,
+      );
+      expect(find.text('Introduzir manualmente'), findsOneWidget);
+      expect(find.text('Tentar novamente'), findsNothing);
+    });
+
+    testWidgets('label camera failure keeps continue without photo', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const ScannerFailure(
+          CameraUnavailableException(),
+          recoverable: true,
+          pendingTrackingNumber: '05123456789012',
+        ),
+      );
+
+      expect(find.text('Não foi possível iniciar a câmara.'), findsOneWidget);
+      await tester.tap(find.text('Tentar novamente'));
+      verify(() => cubit.openLabelCamera()).called(1);
+      expect(find.text('Continuar sem foto'), findsOneWidget);
+    });
+  });
+
+  testWidgets('completed replaces the scanner with the confirmation form', (
+    tester,
+  ) async {
+    const draft = ScanDraft(
+      trackingNumber: '05123456789012',
+      barcodeFormat: 'code128',
+    );
+    whenListen(
+      cubit,
+      Stream<ScannerState>.value(const ScannerCompleted(draft)),
+      initialState: const ScannerScanning(),
+    );
+    await pump(tester, const ScannerScanning());
+    await tester.pumpAndSettle();
+
+    expect(find.text('confirm-page'), findsOneWidget);
+    expect(pushed.last.name, Routes.confirmParcel);
+    expect(pushed.last.arguments, draft);
+  });
+}
