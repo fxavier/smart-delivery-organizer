@@ -28,6 +28,7 @@ void main() {
       expect(x('Piso -1').floor, 'CAVE');
       expect(x('piso - 2').floor, 'CAVE2');
       expect(x('Rua Teste 10 Piso -1').floor, 'CAVE');
+      expect(x('Piso -10').floor, 'CAVE10');
     });
 
     test('loja and sobreloja are distinct', () {

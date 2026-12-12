@@ -45,13 +45,13 @@ class FloorExtractor {
   static final _doorId = RegExp(
     r'\b(?:FRACAO|FRAC|APARTAMENTO|APTO|APT|AP)\s+([A-Z0-9]{1,4})\b',
   );
-  static final _cave = RegExp(r'(?:\b(\d)\s+(?:ORD\s+)?)?\bCAVE\b');
+  static final _cave = RegExp(r'(?:\b(\d{1,2})\s+(?:ORD\s+)?)?\bCAVE\b');
   static final _ground = RegExp(r'(?:^|\s)(?:R\s*/\s*C|RC|RES\s+DO\s+CHAO)\b');
   static final _numbered = RegExp(
     '\\b(\\d{1,2})\\s+(?:ORD\\b|ANDAR\\b|(?=(?:${_sides.keys.join('|')})\\b))',
   );
   static final _negative = RegExp(
-    r'\b(?:piso|andar)\s*-\s*(\d)\b',
+    r'\b(?:piso|andar)\s*-\s*(\d{1,2})\b',
     caseSensitive: false,
   );
   static final _andarN = RegExp(r'\b(?:ANDAR|PISO)\s+(\d{1,2})\b');
@@ -59,6 +59,9 @@ class FloorExtractor {
     r'\b\d{1,2}\s+(?:ORD\s+|ANDAR\s+)([A-Z])\b',
   );
 
+  /// Used by the confirmation form (integration) to canonicalise the floor
+  /// the courier types or edits.
+  ///
   /// Canonical floor/apartment for one courier-typed value ('R/C', '1º',
   /// 'Cave', '2 Esq'). Unlike [extract], a bare number is a floor ('3' → '3',
   /// '0' → 'RC', '-1' → 'CAVE'); unrecognised text is kept uppercased, as
