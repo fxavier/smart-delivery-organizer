@@ -33,12 +33,21 @@ class _MockScanLogRepository extends Mock implements ScanLogRepository {}
 class _FakeParcel extends Fake implements Parcel {}
 
 const _tracking = '05123456789012';
+const _read = TrackingRead(_tracking, 'code128');
+const _barcode = DetectedBarcode(_tracking, 'code128');
 const _imagePath = '/tmp/label.jpg';
 const _ocr = OcrResult(fullText: 'MARIA SILVA', blocks: []);
 const _extracted = ExtractedParcelData(
   recipientName: 'MARIA SILVA',
   rawText: 'MARIA SILVA',
 );
+const _detected = ScannerBarcodeDetected(_read, isDuplicate: false);
+const _completedWithoutOcr = ScannerCompleted(
+  ScanDraft(trackingNumber: _tracking, barcodeFormat: 'code128'),
+);
+
+/// Lets queued microtasks and stream events run.
+Future<void> _settle() => Future<void>.delayed(Duration.zero);
 
 void main() {
   late _MockBarcodeCamera barcodeCamera;
@@ -98,6 +107,16 @@ void main() {
     deleteFile: (path) async => deleted.add(path),
   );
 
+  Future<void> detect([DetectedBarcode barcode = _barcode]) async {
+    detections.add(barcode);
+    await _settle();
+  }
+
+  Future<void> toCapturingLabel(ScannerCubit cubit) async {
+    await detect();
+    await cubit.openLabelCamera();
+  }
+
   void verifyLogged(ScanStatus status, {String? trackingNumber}) => verify(
     () => scanLogs.add(
       trackingNumber: trackingNumber,
@@ -106,9 +125,17 @@ void main() {
     ),
   ).called(1);
 
+  void verifyNeverLogged(ScanStatus status) => verifyNever(
+    () => scanLogs.add(
+      trackingNumber: any(named: 'trackingNumber'),
+      status: status,
+      errorMessage: any(named: 'errorMessage'),
+    ),
+  );
+
   group('camera start', () {
     blocTest<ScannerCubit, ScannerState>(
-      'permission denied → non-recoverable failure (manual entry still possible)',
+      'permission denied → non-recoverable failure',
       setUp: () {
         when(
           () => barcodeCamera.start(),
@@ -159,7 +186,7 @@ void main() {
       expect:
           () => [
             const ScannerBarcodeDetected(
-              trackingNumber: 'AB123456',
+              TrackingRead('AB123456'),
               isDuplicate: false,
             ),
           ],
@@ -175,22 +202,22 @@ void main() {
         ).thenAnswer((_) async => _FakeParcel());
       },
       build: build,
-      act:
-          (cubit) =>
-              detections.add(const DetectedBarcode(_tracking, 'code128')),
-      expect:
-          () => [
-            const ScannerBarcodeDetected(
-              trackingNumber: _tracking,
-              format: 'code128',
-              isDuplicate: true,
-            ),
-          ],
+      act: (_) => detect(),
+      expect: () => [const ScannerBarcodeDetected(_read, isDuplicate: true)],
       verify:
           (_) => verifyLogged(ScanStatus.duplicate, trackingNumber: _tracking),
     );
+
     blocTest<ScannerCubit, ScannerState>(
-      'the same barcode value is processed once per session',
+      'after a read the scanner is paused',
+      build: build,
+      act: (_) => detect(),
+      expect: () => [_detected],
+      verify: (_) => verify(() => barcodeCamera.stop()).called(1),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'the same duplicate value is processed once per session',
       setUp: () {
         when(
           () => parcels.findByTrackingNumber(_tracking),
@@ -199,26 +226,22 @@ void main() {
       build: build,
       act: (cubit) async {
         detections
-          ..add(const DetectedBarcode(_tracking, 'code128'))
-          ..add(const DetectedBarcode(_tracking, 'code128'));
-        await Future<void>.delayed(Duration.zero);
+          ..add(_barcode)
+          ..add(_barcode);
+        await _settle();
         await cubit.resumeScanning();
-        detections.add(const DetectedBarcode(_tracking, 'code128'));
+        await detect();
       },
       expect:
           () => [
-            const ScannerBarcodeDetected(
-              trackingNumber: _tracking,
-              format: 'code128',
-              isDuplicate: true,
-            ),
+            const ScannerBarcodeDetected(_read, isDuplicate: true),
             const ScannerScanning(),
           ],
-      verify: (_) {
-        verify(() => parcels.findByTrackingNumber(_tracking)).called(1);
-        verify(() => barcodeCamera.start()).called(1);
-      },
+      verify:
+          (_) =>
+              verify(() => parcels.findByTrackingNumber(_tracking)).called(1),
     );
+
     blocTest<ScannerCubit, ScannerState>(
       'a second barcode during the duplicate lookup is ignored',
       build: build,
@@ -227,23 +250,16 @@ void main() {
         when(
           () => parcels.findByTrackingNumber(_tracking),
         ).thenAnswer((_) => lookup.future);
-        detections.add(const DetectedBarcode(_tracking, 'code128'));
-        await Future<void>.delayed(Duration.zero);
-        detections.add(const DetectedBarcode('OTHER123', 'qrCode'));
-        await Future<void>.delayed(Duration.zero);
+        await detect();
+        await detect(const DetectedBarcode('OTHER123', 'code39'));
         lookup.complete(null);
+        await _settle();
       },
-      expect:
-          () => [
-            const ScannerBarcodeDetected(
-              trackingNumber: _tracking,
-              format: 'code128',
-              isDuplicate: false,
-            ),
-          ],
+      expect: () => [_detected],
       verify:
           (_) => verifyNever(() => parcels.findByTrackingNumber('OTHER123')),
     );
+
     blocTest<ScannerCubit, ScannerState>(
       'a failed lookup can be retried with the same barcode',
       setUp: () {
@@ -257,21 +273,32 @@ void main() {
       },
       build: build,
       act: (cubit) async {
-        detections.add(const DetectedBarcode(_tracking, 'code128'));
-        await Future<void>.delayed(Duration.zero);
+        await detect();
         await cubit.resumeScanning();
-        detections.add(const DetectedBarcode(_tracking, 'code128'));
-        await Future<void>.delayed(Duration.zero);
+        await detect();
       },
       expect:
           () => [
             const ScannerFailure(DatabaseException(), recoverable: true),
             const ScannerScanning(),
-            const ScannerBarcodeDetected(
-              trackingNumber: _tracking,
-              format: 'code128',
-              isDuplicate: false,
-            ),
+            _detected,
+          ],
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a lookup error of any type is a recoverable failure',
+      setUp: () {
+        when(
+          () => parcels.findByTrackingNumber(_tracking),
+        ).thenThrow(StateError('driver'));
+      },
+      build: build,
+      act: (_) => detect(),
+      expect:
+          () => [
+            isA<ScannerFailure>()
+                .having((f) => f.recoverable, 'recoverable', isTrue)
+                .having((f) => f.read, 'read', isNull),
           ],
     );
   });
@@ -282,10 +309,7 @@ void main() {
     blocTest<ScannerCubit, ScannerState>(
       'a value that is not a tracking number is rejected, logged without it',
       build: build,
-      act: (cubit) async {
-        detections.add(const DetectedBarcode(address, 'code128'));
-        await Future<void>.delayed(Duration.zero);
-      },
+      act: (_) => detect(const DetectedBarcode(address, 'code128')),
       expect: () => [const ScannerScanning(invalidBarcodeRead: true)],
       verify: (_) {
         verifyNever(() => parcels.findByTrackingNumber(any()));
@@ -305,14 +329,11 @@ void main() {
     blocTest<ScannerCubit, ScannerState>(
       'a valid scanned value is normalised like manual entry',
       build: build,
-      act:
-          (cubit) =>
-              detections.add(const DetectedBarcode('ab123456', 'code39')),
+      act: (_) => detect(const DetectedBarcode('ab123456', 'code39')),
       expect:
           () => [
             const ScannerBarcodeDetected(
-              trackingNumber: 'AB123456',
-              format: 'code39',
+              TrackingRead('AB123456', 'code39'),
               isDuplicate: false,
             ),
           ],
@@ -340,7 +361,7 @@ void main() {
       expect:
           () => [
             const ScannerBarcodeDetected(
-              trackingNumber: 'AB123456',
+              TrackingRead('AB123456'),
               isDuplicate: false,
             ),
           ],
@@ -362,7 +383,7 @@ void main() {
       expect:
           () => [
             const ScannerBarcodeDetected(
-              trackingNumber: 'AB123456',
+              TrackingRead('AB123456'),
               isDuplicate: true,
             ),
           ],
@@ -380,6 +401,17 @@ void main() {
         verifyNever(() => parcels.findByTrackingNumber(any()));
       },
     );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'not accepted while a parcel is in the workflow',
+      build: build,
+      act: (cubit) async {
+        await detect();
+        accepted = await cubit.submitManualTracking('AB123456');
+      },
+      expect: () => [_detected],
+      verify: (_) => expect(accepted, isFalse),
+    );
   });
 
   group('label capture', () {
@@ -387,20 +419,16 @@ void main() {
       'barcode → photo → OCR → completed draft with extracted data',
       build: build,
       act: (cubit) async {
-        detections.add(const DetectedBarcode(_tracking, 'code128'));
-        await Future<void>.delayed(Duration.zero);
-        await cubit.openLabelCamera();
+        await toCapturingLabel(cubit);
         await cubit.captureLabel();
       },
       expect:
           () => [
-            const ScannerBarcodeDetected(
-              trackingNumber: _tracking,
-              format: 'code128',
-              isDuplicate: false,
-            ),
-            const ScannerCapturingLabel(),
-            const ScannerProcessingOcr(),
+            _detected,
+            const ScannerOpeningLabelCamera(_read),
+            const ScannerCapturingLabel(_read),
+            const ScannerCapturingPhoto(_read),
+            const ScannerProcessingOcr(_read),
             const ScannerCompleted(
               ScanDraft(
                 trackingNumber: _tracking,
@@ -424,37 +452,31 @@ void main() {
     );
 
     blocTest<ScannerCubit, ScannerState>(
-      'OCR failure → completed with empty form, photo deleted, ocrFailed logged',
+      'OCR failure → empty form, photo deleted, ocrFailed logged without text',
       setUp: () {
         when(
           () => ocr.recognize(any()),
-        ).thenThrow(const OcrFailureException('blurred'));
+        ).thenThrow(const OcrFailureException('MARIA SILVA blurred'));
       },
       build: build,
       act: (cubit) async {
-        detections.add(const DetectedBarcode(_tracking, 'code128'));
-        await Future<void>.delayed(Duration.zero);
-        await cubit.openLabelCamera();
+        await toCapturingLabel(cubit);
         await cubit.captureLabel();
       },
-      skip: 2,
-      expect:
-          () => [
-            const ScannerProcessingOcr(),
-            const ScannerCompleted(
-              ScanDraft(trackingNumber: _tracking, barcodeFormat: 'code128'),
-            ),
-          ],
+      skip: 4,
+      expect: () => [const ScannerProcessingOcr(_read), _completedWithoutOcr],
       verify: (_) {
         expect(deleted, [_imagePath]);
-        verifyLogged(ScanStatus.ocrFailed, trackingNumber: _tracking);
-        verifyNever(
-          () => scanLogs.add(
-            trackingNumber: any(named: 'trackingNumber'),
-            status: ScanStatus.success,
-            errorMessage: any(named: 'errorMessage'),
-          ),
-        );
+        final message =
+            verify(
+              () => scanLogs.add(
+                trackingNumber: _tracking,
+                status: ScanStatus.ocrFailed,
+                errorMessage: captureAny(named: 'errorMessage'),
+              ),
+            ).captured.single;
+        expect('$message', isNot(contains('MARIA')));
+        verifyNeverLogged(ScanStatus.success);
       },
     );
 
@@ -465,41 +487,209 @@ void main() {
       },
       build: build,
       act: (cubit) async {
-        detections.add(const DetectedBarcode(_tracking, 'code128'));
-        await Future<void>.delayed(Duration.zero);
-        await cubit.openLabelCamera();
+        await toCapturingLabel(cubit);
         await cubit.captureLabel();
       },
-      skip: 3,
+      skip: 5,
+      expect: () => [_completedWithoutOcr],
+      verify: (_) => expect(deleted, [_imagePath]),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a failing photo delete does not strand the flow',
+      build:
+          () => ScannerCubit(
+            barcodeCamera: barcodeCamera,
+            labelCamera: labelCamera,
+            ocrService: ocr,
+            extractor: extractor,
+            parcelRepository: parcels,
+            scanLogRepository: scanLogs,
+            deleteFile: (_) async => throw StateError('fs'),
+          ),
+      act: (cubit) async {
+        await toCapturingLabel(cubit);
+        await cubit.captureLabel();
+      },
+      skip: 5,
+      expect: () => [isA<ScannerCompleted>()],
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a failing label camera release does not strand the flow',
+      setUp: () {
+        when(() => labelCamera.close()).thenThrow(StateError('close'));
+      },
+      build: build,
+      act: (cubit) async {
+        await toCapturingLabel(cubit);
+        await cubit.captureLabel();
+      },
+      skip: 5,
+      expect: () => [isA<ScannerCompleted>()],
+      verify: (_) => expect(deleted, [_imagePath]),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a failing scan log write never blocks the courier',
+      setUp: () {
+        when(
+          () => scanLogs.add(
+            trackingNumber: any(named: 'trackingNumber'),
+            status: any(named: 'status'),
+            errorMessage: any(named: 'errorMessage'),
+          ),
+        ).thenThrow(StateError('db'));
+      },
+      build: build,
+      act: (cubit) async {
+        await toCapturingLabel(cubit);
+        await cubit.captureLabel();
+      },
+      skip: 5,
+      expect: () => [isA<ScannerCompleted>()],
+    );
+  });
+
+  group('overlapping camera operations', () {
+    blocTest<ScannerCubit, ScannerState>(
+      'double tap on "Fotografar etiqueta" opens the camera once',
+      build: build,
+      act: (cubit) async {
+        await detect();
+        await Future.wait([cubit.openLabelCamera(), cubit.openLabelCamera()]);
+      },
+      skip: 1,
       expect:
           () => [
-            const ScannerCompleted(
-              ScanDraft(trackingNumber: _tracking, barcodeFormat: 'code128'),
-            ),
+            const ScannerOpeningLabelCamera(_read),
+            const ScannerCapturingLabel(_read),
           ],
-      verify: (_) => expect(deleted, [_imagePath]),
+      verify: (_) => verify(() => labelCamera.open()).called(1),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'double tap on the shutter takes one photo',
+      build: build,
+      act: (cubit) async {
+        await toCapturingLabel(cubit);
+        await Future.wait([cubit.captureLabel(), cubit.captureLabel()]);
+      },
+      skip: 3,
+      verify: (_) {
+        verify(() => labelCamera.capture()).called(1);
+        verify(() => ocr.recognize(any())).called(1);
+      },
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'double tap on "Continuar sem foto" completes and logs once',
+      build: build,
+      act: (cubit) async {
+        await detect();
+        await Future.wait([
+          cubit.continueWithoutPhoto(),
+          cubit.continueWithoutPhoto(),
+        ]);
+      },
+      skip: 1,
+      expect: () => [_completedWithoutOcr],
+      verify:
+          (_) => verifyLogged(ScanStatus.success, trackingNumber: _tracking),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      '"Ler outra encomenda" during open: scanner restarts only after the '
+      'label camera is released',
+      build: build,
+      act: (cubit) async {
+        final opening = Completer<void>();
+        when(() => labelCamera.open()).thenAnswer((_) => opening.future);
+        await detect();
+        unawaited(cubit.openLabelCamera());
+        await _settle();
+        final resuming = cubit.resumeScanning();
+        await _settle();
+        verifyNever(() => barcodeCamera.start());
+
+        opening.complete();
+        await resuming;
+      },
+      skip: 1,
+      expect:
+          () => [
+            const ScannerOpeningLabelCamera(_read),
+            const ScannerScanning(),
+          ],
+      verify: (_) {
+        verifyInOrder([
+          () => labelCamera.open(),
+          () => labelCamera.close(),
+          () => barcodeCamera.start(),
+        ]);
+        verifyLogged(ScanStatus.cancelled, trackingNumber: _tracking);
+      },
+    );
+
+    test(
+      'closing during open releases the label camera once open returns',
+      () async {
+        final opening = Completer<void>();
+        when(() => labelCamera.open()).thenAnswer((_) => opening.future);
+        final cubit = build();
+        final states = <ScannerState>[];
+        final sub = cubit.stream.listen(states.add);
+        await detect();
+        unawaited(cubit.openLabelCamera());
+        await _settle();
+
+        final closing = cubit.close();
+        await _settle();
+        verifyNever(() => barcodeCamera.dispose());
+        opening.complete();
+        await closing;
+        await sub.cancel();
+
+        verifyInOrder([
+          () => labelCamera.open(),
+          () => labelCamera.close(),
+          () => barcodeCamera.dispose(),
+        ]);
+        expect(states, isNot(contains(const ScannerCapturingLabel(_read))));
+        verifyLogged(ScanStatus.cancelled, trackingNumber: _tracking);
+      },
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'app paused during open: camera released when open returns, back to '
+      'the read barcode',
+      build: build,
+      act: (cubit) async {
+        final opening = Completer<void>();
+        when(() => labelCamera.open()).thenAnswer((_) => opening.future);
+        await detect();
+        final open = cubit.openLabelCamera();
+        await _settle();
+        await cubit.onAppPaused();
+        opening.complete();
+        await open;
+        verify(() => labelCamera.close()).called(1);
+      },
+      skip: 1,
+      expect: () => [const ScannerOpeningLabelCamera(_read), _detected],
     );
   });
 
   group('without photo', () {
-    Future<void> detect(ScannerCubit cubit) async {
-      detections.add(const DetectedBarcode(_tracking, 'code128'));
-      await Future<void>.delayed(Duration.zero);
-    }
-
-    const draftWithoutOcr = ScannerCompleted(
-      ScanDraft(trackingNumber: _tracking, barcodeFormat: 'code128'),
-    );
-
     blocTest<ScannerCubit, ScannerState>(
       '"Continuar sem foto" completes with an empty form',
       build: build,
       act: (cubit) async {
-        await detect(cubit);
+        await detect();
         await cubit.continueWithoutPhoto();
       },
       skip: 1,
-      expect: () => [draftWithoutOcr],
+      expect: () => [_completedWithoutOcr],
       verify: (_) {
         verifyNever(() => labelCamera.open());
         verifyLogged(ScanStatus.success, trackingNumber: _tracking);
@@ -515,7 +705,7 @@ void main() {
       },
       build: build,
       act: (cubit) async {
-        await detect(cubit);
+        await detect();
         await cubit.openLabelCamera();
         await cubit.continueWithoutPhoto();
       },
@@ -525,7 +715,7 @@ void main() {
     );
 
     blocTest<ScannerCubit, ScannerState>(
-      'label camera failure keeps the tracking number; can continue without photo',
+      'label camera failure keeps the tracking number; can continue',
       setUp: () {
         when(
           () => labelCamera.open(),
@@ -533,19 +723,18 @@ void main() {
       },
       build: build,
       act: (cubit) async {
-        await detect(cubit);
-        await cubit.openLabelCamera();
+        await toCapturingLabel(cubit);
         await cubit.continueWithoutPhoto();
       },
-      skip: 1,
+      skip: 2,
       expect:
           () => [
             const ScannerFailure(
               CameraUnavailableException(),
               recoverable: true,
-              pendingTrackingNumber: _tracking,
+              read: _read,
             ),
-            draftWithoutOcr,
+            _completedWithoutOcr,
           ],
     );
 
@@ -558,18 +747,17 @@ void main() {
       },
       build: build,
       act: (cubit) async {
-        await detect(cubit);
-        await cubit.openLabelCamera();
+        await toCapturingLabel(cubit);
         await cubit.captureLabel();
         verify(() => labelCamera.close()).called(1);
       },
-      skip: 2,
+      skip: 4,
       expect:
           () => [
             const ScannerFailure(
               CameraUnavailableException(),
               recoverable: true,
-              pendingTrackingNumber: _tracking,
+              read: _read,
             ),
           ],
       verify: (_) => expect(deleted, isEmpty),
@@ -577,11 +765,6 @@ void main() {
   });
 
   group('interruption and lifecycle', () {
-    Future<void> detect() async {
-      detections.add(const DetectedBarcode(_tracking, 'code128'));
-      await Future<void>.delayed(Duration.zero);
-    }
-
     test(
       'closing mid-workflow logs cancelled and releases both cameras',
       () async {
@@ -614,10 +797,9 @@ void main() {
         final recognition = Completer<OcrResult>();
         when(() => ocr.recognize(any())).thenAnswer((_) => recognition.future);
         final cubit = build();
-        await detect();
-        await cubit.openLabelCamera();
+        await toCapturingLabel(cubit);
         final capture = cubit.captureLabel();
-        await Future<void>.delayed(Duration.zero);
+        await _settle();
 
         await cubit.close();
         recognition.complete(_ocr);
@@ -625,27 +807,20 @@ void main() {
 
         expect(deleted, [_imagePath]);
         verifyLogged(ScanStatus.cancelled, trackingNumber: _tracking);
-        verifyNever(
-          () => scanLogs.add(
-            trackingNumber: any(named: 'trackingNumber'),
-            status: ScanStatus.success,
-            errorMessage: any(named: 'errorMessage'),
-          ),
-        );
+        verifyNeverLogged(ScanStatus.success);
       },
     );
 
     blocTest<ScannerCubit, ScannerState>(
-      'leaving a read parcel for the next one logs it as cancelled',
+      'leaving a read parcel logs it cancelled; it can be scanned again',
       build: build,
       act: (cubit) async {
         await detect();
         await cubit.resumeScanning();
+        verifyLogged(ScanStatus.cancelled, trackingNumber: _tracking);
+        await detect();
       },
-      skip: 1,
-      expect: () => [const ScannerScanning()],
-      verify:
-          (_) => verifyLogged(ScanStatus.cancelled, trackingNumber: _tracking),
+      expect: () => [_detected, const ScannerScanning(), _detected],
     );
 
     blocTest<ScannerCubit, ScannerState>(
@@ -656,46 +831,23 @@ void main() {
         await cubit.onAppResumed();
       },
       expect: () => <ScannerState>[],
-      verify: (_) {
-        verifyInOrder([
-          () => barcodeCamera.stop(),
-          () => barcodeCamera.start(),
-        ]);
-      },
-    );
-
-    blocTest<ScannerCubit, ScannerState>(
-      'app paused while a read barcode is shown also releases the scanner',
-      build: build,
-      act: (cubit) async {
-        await detect();
-        await cubit.onAppPaused();
-        verify(() => barcodeCamera.stop()).called(1);
-        await cubit.onAppResumed();
-        verify(() => barcodeCamera.start()).called(1);
-      },
-      skip: 1,
-      expect: () => <ScannerState>[],
+      verify:
+          (_) => verifyInOrder([
+            () => barcodeCamera.stop(),
+            () => barcodeCamera.start(),
+          ]),
     );
 
     blocTest<ScannerCubit, ScannerState>(
       'app paused during label capture releases the label camera',
       build: build,
       act: (cubit) async {
-        await detect();
-        await cubit.openLabelCamera();
+        await toCapturingLabel(cubit);
         await cubit.onAppPaused();
         verify(() => labelCamera.close()).called(1);
       },
-      skip: 2,
-      expect:
-          () => [
-            const ScannerBarcodeDetected(
-              trackingNumber: _tracking,
-              format: 'code128',
-              isDuplicate: false,
-            ),
-          ],
+      skip: 3,
+      expect: () => [_detected],
     );
 
     blocTest<ScannerCubit, ScannerState>(
@@ -721,14 +873,20 @@ void main() {
           ],
     );
 
-    test('barcode decode errors are logged once as barcodeFailed', () async {
+    test('barcode decode errors are logged once, with a fixed code', () async {
       final cubit = build();
       detections
-        ..addError(Exception('decode'))
-        ..addError(Exception('decode'));
-      await Future<void>.delayed(Duration.zero);
+        ..addError(Exception('decode RUA X'))
+        ..addError(Exception('decode RUA X'));
+      await _settle();
 
-      verifyLogged(ScanStatus.barcodeFailed);
+      verify(
+        () => scanLogs.add(
+          trackingNumber: null,
+          status: ScanStatus.barcodeFailed,
+          errorMessage: 'decode_error',
+        ),
+      ).called(1);
       await cubit.close();
     });
 

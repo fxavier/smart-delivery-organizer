@@ -16,10 +16,15 @@ import 'scanner_state.dart';
 
 /// Orchestrates one scanning session: barcode → (label photo → OCR) → draft.
 ///
-/// Camera ownership is sequential: the barcode camera is stopped before the
-/// label camera opens, and the label camera is closed right after capture.
-/// The cubit owns both cameras for the lifetime of the screen and releases
-/// them in [close]. Nothing is persisted here except scan logs.
+/// * The parcel in progress lives only in the state ([ScannerState.pending]).
+/// * Every camera operation (barcode start/stop, label open/capture/close,
+///   disposal) runs through one sequential queue, so no two overlap and the
+///   barcode camera is always stopped before the label camera opens.
+/// * In-flight states (opening, capturing photo, OCR) accept no actions. An
+///   operation re-checks, inside the queue, that its state is still current
+///   (not paused, cancelled or closed) and releases the camera otherwise.
+/// * The cubit owns both cameras for the screen's lifetime; [close] releases
+///   them. Nothing is persisted here except scan logs.
 class ScannerCubit extends Cubit<ScannerState> {
   ScannerCubit({
     required BarcodeCamera barcodeCamera,
@@ -52,11 +57,10 @@ class ScannerCubit extends Cubit<ScannerState> {
   final Future<void> Function(String path) _deleteFile;
   late final StreamSubscription<DetectedBarcode> _detections;
 
-  /// The tracking number the courier may proceed with (never a duplicate).
-  /// Non-null means a parcel is mid-workflow.
-  ScannerBarcodeDetected? _pending;
+  /// Tail of the camera queue (single writer of camera state).
+  Future<void> _cameraQueue = Future<void>.value();
 
-  /// Barcode values already handled in this session; re-reads are ignored.
+  /// Tracking numbers already handled in this session; re-reads are ignored.
   final Set<String> _seen = {};
 
   /// True while a tracking number is being checked against the repository.
@@ -64,16 +68,31 @@ class ScannerCubit extends Cubit<ScannerState> {
 
   bool _barcodeFailureLogged = false;
 
+  /// Set when [close] starts, so in-flight operations stand down.
+  bool _closing = false;
+
   // ---------------------------------------------------------------- scanning
 
   /// Starts the barcode camera. Call once the preview is in the tree.
   Future<void> start() => _startBarcodeCamera();
 
   /// Back to the live barcode camera (e.g. "Ler outra encomenda"). A parcel
-  /// left mid-workflow is logged as cancelled.
+  /// left mid-workflow is logged as cancelled and may be scanned again.
   Future<void> resumeScanning() async {
-    await _cancelPending();
+    final s = state;
+    if (s is ScannerScanning ||
+        s is ScannerCapturingPhoto ||
+        s is ScannerProcessingOcr ||
+        s is ScannerCompleted) {
+      return;
+    }
+    final read = s.pending;
     emit(const ScannerScanning());
+    if (read != null) {
+      _seen.remove(read.trackingNumber);
+      await _log(ScanStatus.cancelled, trackingNumber: read.trackingNumber);
+    }
+    await _camera(_closeLabelCamera);
     await _startBarcodeCamera();
   }
 
@@ -81,9 +100,11 @@ class ScannerCubit extends Cubit<ScannerState> {
 
   Future<void> _startBarcodeCamera() async {
     try {
-      await _barcodeCamera.start();
-    } on AppException catch (e) {
-      _fail(e);
+      await _camera(_barcodeCamera.start);
+    } on Object catch (e) {
+      if (!_closing && state is ScannerScanning) {
+        _fail(_cameraError(e), read: null);
+      }
     }
   }
 
@@ -101,7 +122,7 @@ class ScannerCubit extends Cubit<ScannerState> {
       return;
     }
     if (!_seen.add(tracking)) return;
-    await _checkTracking(tracking, barcode.format);
+    await _checkTracking(TrackingRead(tracking, barcode.format));
   }
 
   Future<void> _onBarcodeError(Object error) async {
@@ -111,101 +132,139 @@ class ScannerCubit extends Cubit<ScannerState> {
   }
 
   /// Typed tracking number (unreadable barcode). Returns false, without any
-  /// state change, when the value is invalid (see [parseTrackingNumber]).
+  /// state change, when the value is invalid (see [parseTrackingNumber]) or
+  /// manual entry is not offered in the current state.
   Future<bool> submitManualTracking(String raw) async {
     final tracking = parseTrackingNumber(raw);
-    if (tracking == null) return false;
-    if (_lookingUp || !_acceptsManualEntry) return false;
+    if (tracking == null || _lookingUp || !_acceptsManualEntry) return false;
     _seen.add(tracking);
-    await _checkTracking(tracking, null);
+    await _checkTracking(TrackingRead(tracking));
     return true;
   }
 
+  /// Mirrors where the screen offers "Introduzir manualmente".
   bool get _acceptsManualEntry => switch (state) {
-    ScannerScanning() || ScannerFailure() => true,
+    ScannerScanning() => true,
     ScannerBarcodeDetected(:final isDuplicate) => isDuplicate,
+    ScannerFailure(:final read) => read == null,
     _ => false,
   };
 
-  Future<void> _checkTracking(String tracking, String? format) async {
+  Future<void> _checkTracking(TrackingRead read) async {
     _lookingUp = true;
     final Object? existing;
     try {
-      existing = await _parcels.findByTrackingNumber(tracking);
-    } on AppException catch (e) {
-      _seen.remove(tracking); // not handled yet: allow a retry
-      _fail(e);
+      existing = await _parcels.findByTrackingNumber(read.trackingNumber);
+    } on Object catch (e) {
+      _seen.remove(read.trackingNumber); // not handled yet: allow a retry
+      if (!_closing) {
+        _fail(
+          e is AppException ? e : DatabaseException('${e.runtimeType}'),
+          read: null,
+        );
+      }
       return;
     } finally {
       _lookingUp = false;
     }
+    if (_closing) return;
     final detected = ScannerBarcodeDetected(
-      trackingNumber: tracking,
-      format: format,
+      read,
       isDuplicate: existing != null,
     );
-    if (detected.isDuplicate) {
-      emit(detected);
-      await _log(ScanStatus.duplicate, trackingNumber: tracking);
-      return;
-    }
-    _pending = detected;
     emit(detected);
+    // The scanner pauses while the courier decides what to do next.
+    await _camera(_stopBarcodeCamera);
+    if (detected.isDuplicate) {
+      await _log(ScanStatus.duplicate, trackingNumber: read.trackingNumber);
+    }
   }
 
   // ----------------------------------------------------------- label photo
 
-  /// Hands the camera over: the barcode scanner is fully stopped before the
-  /// label camera is initialised.
+  /// "Fotografar etiqueta": hands the camera over — the barcode scanner is
+  /// fully stopped before the label camera is initialised.
   Future<void> openLabelCamera() async {
-    if (_pending == null || state is ScannerCapturingLabel) return;
+    final read = switch (state) {
+      ScannerBarcodeDetected(:final read, isDuplicate: false) => read,
+      ScannerFailure(:final read?) => read,
+      _ => null,
+    };
+    if (read == null) return;
+    final opening = ScannerOpeningLabelCamera(read);
+    emit(opening);
     try {
-      await _barcodeCamera.stop();
-      await _labelCamera.open();
-    } on AppException catch (e) {
-      _fail(e);
-      return;
+      await _camera(() async {
+        await _barcodeCamera.stop();
+        await _labelCamera.open();
+        // Decided inside the queue, so nothing can slip in between.
+        if (_isCurrent(opening)) {
+          emit(ScannerCapturingLabel(read));
+        } else {
+          await _closeLabelCamera(); // paused, cancelled or closed meanwhile
+        }
+      });
+    } on Object catch (e) {
+      await _camera(_closeLabelCamera);
+      if (_isCurrent(opening)) _fail(_cameraError(e), read: read);
     }
-    emit(const ScannerCapturingLabel());
   }
 
-  /// Takes the label photo, releases the camera, then reads it on-device.
+  /// "Tirar foto": takes the photo, releases the camera, reads it on-device.
   Future<void> captureLabel() async {
-    final pending = _pending;
-    if (pending == null || state is! ScannerCapturingLabel) return;
+    final s = state;
+    if (s is! ScannerCapturingLabel) return;
+    final read = s.read;
+    final capturing = ScannerCapturingPhoto(read);
+    emit(capturing);
+
     final String path;
     try {
-      path = await _labelCamera.capture();
-    } on AppException catch (e) {
-      await _labelCamera.close();
-      _fail(e);
+      path = await _camera(() async {
+        try {
+          return await _labelCamera.capture();
+        } finally {
+          await _closeLabelCamera();
+        }
+      });
+    } on Object catch (e) {
+      if (_isCurrent(capturing)) _fail(_cameraError(e), read: read);
       return;
     }
-    await _labelCamera.close();
-    emit(const ScannerProcessingOcr());
+    if (!_isCurrent(capturing)) {
+      await _deletePhoto(path);
+      return;
+    }
 
+    final processing = ScannerProcessingOcr(read);
+    emit(processing);
     final (extracted, error) = await _readLabel(path);
     // Interrupted (screen closed) while reading: already logged cancelled.
-    if (!identical(_pending, pending)) return;
+    if (!_isCurrent(processing)) return;
+    _complete(read, extracted);
     if (error != null) {
       await _log(
         ScanStatus.ocrFailed,
-        trackingNumber: pending.trackingNumber,
-        errorMessage: '$error',
+        trackingNumber: read.trackingNumber,
+        errorMessage: 'ocr_failed:${error.runtimeType}',
       );
     } else {
-      await _log(ScanStatus.success, trackingNumber: pending.trackingNumber);
+      await _log(ScanStatus.success, trackingNumber: read.trackingNumber);
     }
-    _complete(pending, extracted);
   }
 
   /// "Continuar sem foto": the form starts empty, the parcel is kept.
   Future<void> continueWithoutPhoto() async {
-    final pending = _pending;
-    if (pending == null || state is ScannerProcessingOcr) return;
-    await _labelCamera.close();
-    await _log(ScanStatus.success, trackingNumber: pending.trackingNumber);
-    _complete(pending, null);
+    final read = switch (state) {
+      ScannerBarcodeDetected(:final read, isDuplicate: false) => read,
+      ScannerCapturingLabel(:final read) => read,
+      ScannerFailure(:final read?) => read,
+      _ => null,
+    };
+    if (read == null) return;
+    _complete(read, null); // synchronous: a second tap finds Completed
+    await _camera(_closeLabelCamera);
+    await _log(ScanStatus.success, trackingNumber: read.trackingNumber);
   }
 
   /// OCR + extraction. Any failure — including an extractor bug — yields a
@@ -217,81 +276,121 @@ class ScannerCubit extends Cubit<ScannerState> {
     } on Object catch (e) {
       return (null, e);
     } finally {
-      await _deleteFile(path);
+      await _deletePhoto(path);
     }
   }
 
-  void _complete(ScannerBarcodeDetected pending, ExtractedParcelData? data) {
-    _pending = null;
-    emit(
-      ScannerCompleted(
-        ScanDraft(
-          trackingNumber: pending.trackingNumber,
-          barcodeFormat: pending.format,
-          extracted: data,
-        ),
+  void _complete(TrackingRead read, ExtractedParcelData? data) => emit(
+    ScannerCompleted(
+      ScanDraft(
+        trackingNumber: read.trackingNumber,
+        barcodeFormat: read.format,
+        extracted: data,
       ),
-    );
-  }
+    ),
+  );
 
   // ------------------------------------------------------------- lifecycle
 
-  /// App backgrounded: release whichever camera is held.
+  /// App backgrounded: release whichever camera is held. An open in flight
+  /// sees the state change and releases the label camera when it returns.
   Future<void> onAppPaused() async {
     switch (state) {
-      case ScannerScanning() || ScannerBarcodeDetected():
-        await _barcodeCamera.stop();
-      case ScannerCapturingLabel():
-        await _labelCamera.close();
-        final pending = _pending;
-        if (pending != null) emit(pending);
+      case ScannerScanning():
+        await _camera(_stopBarcodeCamera);
+      case ScannerOpeningLabelCamera(:final read):
+        emit(ScannerBarcodeDetected(read, isDuplicate: false));
+      case ScannerCapturingLabel(:final read):
+        emit(ScannerBarcodeDetected(read, isDuplicate: false));
+        await _camera(_closeLabelCamera);
       default:
-        break;
+        break; // photo capture closes the camera itself; OCR holds none
     }
   }
 
-  /// App foregrounded: restart the live preview, or retry after the courier
-  /// may have granted the camera permission in the phone settings.
+  /// App foregrounded: restart scanning, or retry after the courier may have
+  /// granted the camera permission in the phone settings.
   Future<void> onAppResumed() async {
     switch (state) {
-      case ScannerScanning() || ScannerBarcodeDetected():
+      case ScannerScanning():
         await _startBarcodeCamera();
-      case ScannerFailure(error: CameraPermissionDeniedException())
-          when _pending == null:
+      case ScannerFailure(error: CameraPermissionDeniedException(), read: null):
         await resumeScanning();
       default:
         break;
     }
   }
 
-  /// Interrupted mid-workflow → logged cancelled; both cameras released.
+  /// Interrupted mid-workflow → logged cancelled; both cameras released
+  /// after any camera operation in flight has finished.
   @override
   Future<void> close() async {
-    await _cancelPending();
+    _closing = true;
+    final read = state.pending;
+    if (read != null) {
+      await _log(ScanStatus.cancelled, trackingNumber: read.trackingNumber);
+    }
     await _detections.cancel();
-    await _labelCamera.close();
-    await _barcodeCamera.dispose();
+    await _camera(() async {
+      await _closeLabelCamera();
+      try {
+        await _barcodeCamera.dispose();
+      } on Object {
+        // Already released; nothing else to do on the way out.
+      }
+    });
     return super.close();
   }
 
   // ---------------------------------------------------------------- helpers
 
+  /// Runs [operation] after every previously queued camera operation.
+  Future<T> _camera<T>(Future<T> Function() operation) {
+    final result = _cameraQueue.then((_) => operation());
+    _cameraQueue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  bool _isCurrent(ScannerState s) => !_closing && identical(state, s);
+
+  Future<void> _stopBarcodeCamera() async {
+    try {
+      await _barcodeCamera.stop();
+    } on Object {
+      // Stopping is best effort; a later start reports real problems.
+    }
+  }
+
+  /// Never throws: a failing release must not strand the workflow.
+  Future<void> _closeLabelCamera() async {
+    try {
+      await _labelCamera.close();
+    } on Object {
+      // The controller is dropped either way.
+    }
+  }
+
+  /// Never throws: a failing delete must not strand the workflow.
+  Future<void> _deletePhoto(String path) async {
+    try {
+      await _deleteFile(path);
+    } on Object {
+      // Best effort; the file lives in the app's temporary directory.
+    }
+  }
+
+  AppException _cameraError(Object e) =>
+      e is AppException ? e : CameraUnavailableException('${e.runtimeType}');
+
   /// Permission denial needs the phone settings; other errors may succeed on
-  /// retry. A pending tracking number is kept either way.
-  void _fail(AppException error) => emit(
+  /// retry. [read] keeps a tracking number the courier can still use.
+  void _fail(AppException error, {required TrackingRead? read}) => emit(
     ScannerFailure(
       error,
       recoverable: error is! CameraPermissionDeniedException,
-      pendingTrackingNumber: _pending?.trackingNumber,
+      read: read,
     ),
   );
-
-  Future<void> _cancelPending() async {
-    final pending = _pending;
-    if (pending == null) return;
-    _pending = null;
-    await _log(ScanStatus.cancelled, trackingNumber: pending.trackingNumber);
-  }
 
   /// Scan logs are an audit trail; failing to write one must not block the
   /// courier's workflow.
@@ -306,7 +405,7 @@ class ScannerCubit extends Cubit<ScannerState> {
         status: status,
         errorMessage: errorMessage,
       );
-    } on AppException {
+    } on Object {
       // Audit only; the scan itself is unaffected.
     }
   }
@@ -319,8 +418,8 @@ class ScannerCubit extends Cubit<ScannerState> {
 
 final _trackingPattern = RegExp(r'^[A-Z0-9]{6,40}$');
 
-/// Normalises a typed tracking number: trimmed, uppercase, 6–40 letters or
-/// digits. Returns null when invalid.
+/// Normalises a tracking number (typed or scanned): trimmed, uppercase,
+/// 6–40 letters or digits. Returns null when invalid.
 String? parseTrackingNumber(String raw) {
   final value = raw.trim().toUpperCase();
   return _trackingPattern.hasMatch(value) ? value : null;

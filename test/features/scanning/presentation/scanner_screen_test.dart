@@ -10,6 +10,8 @@ import 'package:smart_delivery_organizer/features/scanning/presentation/scanner_
 import 'package:smart_delivery_organizer/features/scanning/presentation/scanner_screen.dart';
 import 'package:smart_delivery_organizer/features/scanning/presentation/scanner_state.dart';
 
+const _read = TrackingRead('05123456789012', 'code128');
+
 class _MockScannerCubit extends MockCubit<ScannerState>
     implements ScannerCubit {}
 
@@ -35,6 +37,7 @@ void main() {
 
   Future<void> pump(WidgetTester tester, ScannerState state) async {
     when(() => cubit.state).thenReturn(state);
+    await tester.pumpWidget(const SizedBox()); // fresh tree per state
     await tester.pumpWidget(
       MaterialApp(
         onGenerateRoute: (settings) {
@@ -129,22 +132,25 @@ void main() {
   });
 
   group('manual entry dialog', () {
-    testWidgets('rejects an invalid number with a pt-PT message', (
-      tester,
-    ) async {
+    testWidgets('a number the cubit rejects keeps the dialog open with a '
+        'pt-PT message', (tester) async {
+      when(
+        () => cubit.submitManualTracking(any()),
+      ).thenAnswer((_) async => false);
       await pump(tester, const ScannerScanning());
       await tester.tap(find.text('Introduzir manualmente'));
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), 'ab');
       await tester.tap(find.text('Confirmar'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(
         find.text('Introduza entre 6 e 40 letras ou algarismos.'),
         findsOneWidget,
       );
-      verifyNever(() => cubit.submitManualTracking(any()));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      verify(() => cubit.submitManualTracking('ab')).called(1);
     });
 
     testWidgets('submits the normalised number and closes', (tester) async {
@@ -156,7 +162,7 @@ void main() {
       await tester.tap(find.text('Confirmar'));
       await tester.pumpAndSettle();
 
-      verify(() => cubit.submitManualTracking('AB123456')).called(1);
+      verify(() => cubit.submitManualTracking(' ab123456 ')).called(1);
       expect(find.byType(AlertDialog), findsNothing);
     });
   });
@@ -168,8 +174,7 @@ void main() {
         await pump(
           tester,
           const ScannerBarcodeDetected(
-            trackingNumber: '05123456789012',
-            format: 'code128',
+            TrackingRead('05123456789012', 'code128'),
             isDuplicate: false,
           ),
         );
@@ -189,8 +194,7 @@ void main() {
       await pump(
         tester,
         const ScannerBarcodeDetected(
-          trackingNumber: '05123456789012',
-          format: 'code128',
+          TrackingRead('05123456789012', 'code128'),
           isDuplicate: true,
         ),
       );
@@ -211,7 +215,7 @@ void main() {
     testWidgets('capturing shows the label preview and a shutter', (
       tester,
     ) async {
-      await pump(tester, const ScannerCapturingLabel());
+      await pump(tester, const ScannerCapturingLabel(_read));
 
       expect(find.text('fake-label'), findsOneWidget);
       expect(find.text('fake-barcode'), findsNothing);
@@ -221,8 +225,32 @@ void main() {
       verify(() => cubit.captureLabel()).called(1);
     });
 
+    testWidgets('in-flight states offer no actions', (tester) async {
+      for (final state in const [
+        ScannerOpeningLabelCamera(_read),
+        ScannerCapturingPhoto(_read),
+        ScannerProcessingOcr(_read),
+      ]) {
+        await pump(tester, state);
+        expect(find.byType(FilledButton), findsNothing, reason: '$state');
+        expect(find.byType(OutlinedButton), findsNothing, reason: '$state');
+        expect(find.byType(TextButton), findsNothing, reason: '$state');
+      }
+    });
+
+    testWidgets('opening and taking the photo show progress text', (
+      tester,
+    ) async {
+      await pump(tester, const ScannerOpeningLabelCamera(_read));
+      expect(find.text('A abrir a câmara…'), findsOneWidget);
+
+      await pump(tester, const ScannerCapturingPhoto(_read));
+      expect(find.text('A tirar a foto…'), findsOneWidget);
+      expect(find.text('fake-label'), findsOneWidget);
+    });
+
     testWidgets('processing shows progress text', (tester) async {
-      await pump(tester, const ScannerProcessingOcr());
+      await pump(tester, const ScannerProcessingOcr(_read));
 
       expect(find.text('A ler a etiqueta…'), findsOneWidget);
     });
@@ -256,7 +284,7 @@ void main() {
         const ScannerFailure(
           CameraUnavailableException(),
           recoverable: true,
-          pendingTrackingNumber: '05123456789012',
+          read: _read,
         ),
       );
 

@@ -78,14 +78,10 @@ class _ScannerScreenState extends State<ScannerScreen>
     }
   }
 
-  Future<void> _manualEntry() async {
-    final tracking = await showDialog<String>(
-      context: context,
-      builder: (_) => const _ManualEntryDialog(),
-    );
-    if (tracking == null || !mounted) return;
-    await _cubit.submitManualTracking(tracking);
-  }
+  Future<void> _manualEntry() => showDialog<void>(
+    context: context,
+    builder: (_) => _ManualEntryDialog(onSubmit: _cubit.submitManualTracking),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +139,9 @@ class _ScannerScreenState extends State<ScannerScreen>
         );
       },
     ),
-    ScannerCapturingLabel() => widget.labelPreview(context),
+    ScannerCapturingLabel() ||
+    ScannerCapturingPhoto() => widget.labelPreview(context),
+    ScannerOpeningLabelCamera() ||
     ScannerProcessingOcr() ||
     ScannerCompleted() => const Center(child: CircularProgressIndicator()),
     ScannerFailure() => const Center(
@@ -183,8 +181,8 @@ class _Panel extends StatelessWidget {
             : 'Aponte a câmara para o código de barras da etiqueta.',
         [manual],
       ),
-      ScannerBarcodeDetected(:final trackingNumber, isDuplicate: true) => (
-        DuplicateTrackingNumberException(trackingNumber).message,
+      ScannerBarcodeDetected(:final read, isDuplicate: true) => (
+        DuplicateTrackingNumberException(read.trackingNumber).message,
         [
           FilledButton(
             onPressed: cubit.resumeScanning,
@@ -193,8 +191,8 @@ class _Panel extends StatelessWidget {
           manual,
         ],
       ),
-      ScannerBarcodeDetected(:final trackingNumber) => (
-        'Código lido: $trackingNumber',
+      ScannerBarcodeDetected(:final read) => (
+        'Código lido: ${read.trackingNumber}',
         [
           FilledButton.icon(
             icon: const Icon(Icons.photo_camera_outlined),
@@ -216,30 +214,26 @@ class _Panel extends StatelessWidget {
           withoutPhoto,
         ],
       ),
+      // In flight: no actions until the camera operation has finished.
+      ScannerOpeningLabelCamera() => ('A abrir a câmara…', const <Widget>[]),
+      ScannerCapturingPhoto() => ('A tirar a foto…', const <Widget>[]),
       ScannerProcessingOcr() => ('A ler a etiqueta…', const <Widget>[]),
       ScannerCompleted() => ('Leitura concluída.', const <Widget>[]),
-      ScannerFailure(
-        :final error,
-        :final recoverable,
-        :final pendingTrackingNumber,
-      ) =>
-        (
-          pendingTrackingNumber == null
-              ? '${error.message}\n'
-                  'Pode introduzir o número de seguimento manualmente.'
-              : error.message,
-          [
-            if (recoverable)
-              FilledButton(
-                onPressed:
-                    pendingTrackingNumber == null
-                        ? cubit.resumeScanning
-                        : cubit.openLabelCamera,
-                child: const Text('Tentar novamente'),
-              ),
-            if (pendingTrackingNumber != null) withoutPhoto else manual,
-          ],
-        ),
+      ScannerFailure(:final error, :final recoverable, :final read) => (
+        read == null
+            ? '${error.message}\n'
+                'Pode introduzir o número de seguimento manualmente.'
+            : error.message,
+        [
+          if (recoverable)
+            FilledButton(
+              onPressed:
+                  read == null ? cubit.resumeScanning : cubit.openLabelCamera,
+              child: const Text('Tentar novamente'),
+            ),
+          if (read != null) withoutPhoto else manual,
+        ],
+      ),
     };
 
     return Column(
@@ -251,7 +245,9 @@ class _Panel extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        if (state is ScannerProcessingOcr) ...[
+        if (state is ScannerOpeningLabelCamera ||
+            state is ScannerCapturingPhoto ||
+            state is ScannerProcessingOcr) ...[
           const SizedBox(height: 12),
           const LinearProgressIndicator(),
         ],
@@ -279,8 +275,12 @@ class _ScanWindowOverlay extends StatelessWidget {
   );
 }
 
+/// Validation is the cubit's: the dialog stays open with the message when
+/// [onSubmit] rejects the value.
 class _ManualEntryDialog extends StatefulWidget {
-  const _ManualEntryDialog();
+  const _ManualEntryDialog({required this.onSubmit});
+
+  final Future<bool> Function(String raw) onSubmit;
 
   @override
   State<_ManualEntryDialog> createState() => _ManualEntryDialogState();
@@ -296,13 +296,21 @@ class _ManualEntryDialogState extends State<_ManualEntryDialog> {
     super.dispose();
   }
 
-  void _submit() {
-    final tracking = parseTrackingNumber(_controller.text);
-    if (tracking == null) {
-      setState(() => _error = 'Introduza entre 6 e 40 letras ou algarismos.');
+  bool _submitting = false;
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    final accepted = await widget.onSubmit(_controller.text);
+    if (!mounted) return;
+    if (accepted) {
+      Navigator.of(context).pop();
       return;
     }
-    Navigator.of(context).pop(tracking);
+    setState(() {
+      _submitting = false;
+      _error = 'Introduza entre 6 e 40 letras ou algarismos.';
+    });
   }
 
   @override
@@ -323,7 +331,10 @@ class _ManualEntryDialogState extends State<_ManualEntryDialog> {
         onPressed: () => Navigator.of(context).pop(),
         child: const Text('Cancelar'),
       ),
-      FilledButton(onPressed: _submit, child: const Text('Confirmar')),
+      FilledButton(
+        onPressed: _submitting ? null : _submit,
+        child: const Text('Confirmar'),
+      ),
     ],
   );
 }
