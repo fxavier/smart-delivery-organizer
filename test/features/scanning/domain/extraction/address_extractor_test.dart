@@ -74,4 +74,51 @@ void main() {
       expect(a.entrance('Entre portas'), isNull);
     });
   });
+
+  group('find', () {
+    test('takes the street line closest above the postal line', () {
+      final lines = ['Ana Exemplo', 'Rua Teste 1', '2º Esq', '1000-001 Lisboa'];
+      final r = a.find(lines, postalLine: 3);
+      expect(
+        (r?.address.street, r?.line, r?.ambiguous),
+        ('Rua Teste', 1, false),
+      );
+    });
+
+    test('does not cross a marker or another address', () {
+      final lines = [
+        'Av. Remetente 9',
+        '4000-123 Porto',
+        'Para: Ana Exemplo',
+        '1000-001 Lisboa',
+      ];
+      expect(a.find(lines, postalLine: 3), isNull);
+    });
+
+    test('a street far above the postal line is not taken', () {
+      final lines = ['Rua Teste 1', 'a', 'b', 'c', 'd', '1000-001 Lisboa'];
+      expect(a.find(lines, postalLine: 5), isNull);
+    });
+
+    test('without a postal line prefers the recipient section', () {
+      final lines = [
+        'Destinatário: Ana Exemplo',
+        'Rua Teste 1',
+        'Remetente: Loja Fictícia',
+        'Av. Modelo 50',
+      ];
+      final r = a.find(lines);
+      expect((r?.address.street, r?.ambiguous), ('Rua Teste', false));
+    });
+
+    test(
+      'without a postal line or markers: last street, ambiguous if several',
+      () {
+        final r = a.find(['Av. Modelo 50', 'Ana Exemplo', 'Rua Teste 1']);
+        expect((r?.address.street, r?.ambiguous), ('Rua Teste', true));
+        expect(a.find(['Ana Exemplo', 'Rua Teste 1'])?.ambiguous, isFalse);
+        expect(a.find(['Ana Exemplo']), isNull);
+      },
+    );
+  });
 }

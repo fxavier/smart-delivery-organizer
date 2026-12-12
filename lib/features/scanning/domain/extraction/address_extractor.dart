@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/utils/address_normalizer.dart';
+import 'label_layout.dart';
+import 'postal_code_extractor.dart';
 
 /// One street line split into its parts. [street] keeps the display form
 /// (original casing, trimmed). [remainder] is the text after the door number
@@ -19,6 +21,19 @@ class StreetAddress extends Equatable {
 
   @override
   List<Object?> get props => [street, buildingNumber, entrance, remainder];
+}
+
+/// The street line chosen on a label; [line] indexes the input lines.
+class StreetPick extends Equatable {
+  const StreetPick(this.address, this.line, {this.ambiguous = false});
+  final StreetAddress address;
+  final int line;
+
+  /// Several different street lines could be the recipient's.
+  final bool ambiguous;
+
+  @override
+  List<Object?> get props => [address, line, ambiguous];
 }
 
 /// Reads Portuguese street lines ('Rua da Sofia, n.º 100', 'Av. Y, 12-14').
@@ -57,6 +72,51 @@ class AddressExtractor {
   );
 
   bool isStreetLine(String line) => _streetType.hasMatch(line.trim());
+
+  static const _postal = PostalCodeExtractor();
+
+  /// How far above the postal line the street may sit (name, street, extra
+  /// line such as 'Entrada B', then the postal line).
+  static const _maxStreetDistance = 4;
+
+  /// With [postalLine]: the nearest street line above it, never crossing a
+  /// marker or another address's postal line. Without: the last street line
+  /// of the recipient section (or outside sender sections), flagged
+  /// [StreetPick.ambiguous] when several different streets qualify.
+  StreetPick? find(List<String> lines, {int? postalLine}) {
+    if (postalLine != null) return _above(lines, postalLine);
+    bool ends(String l) => _postal.matchLine(l) != null;
+    final roles = labelRoles(lines, endsAddress: ends);
+    final found = <StreetPick>[
+      for (var i = 0; i < lines.length; i++)
+        if (parse(lines[i]) case final s?) StreetPick(s, i),
+    ];
+    final recipient = found.where((f) => roles[f.line] == LabelRole.recipient);
+    final pool =
+        recipient.isNotEmpty
+            ? recipient.toList()
+            : found.where((f) => roles[f.line] != LabelRole.sender).toList();
+    if (pool.isEmpty) return null;
+    final distinct = pool.map((f) => _n.street(f.address.street)).toSet();
+    return StreetPick(
+      pool.last.address,
+      pool.last.line,
+      ambiguous: distinct.length > 1,
+    );
+  }
+
+  StreetPick? _above(List<String> lines, int postalLine) {
+    final stop = postalLine - _maxStreetDistance;
+    for (var i = postalLine - 1; i >= 0 && i >= stop; i--) {
+      final s = parse(lines[i]);
+      if (s != null) return StreetPick(s, i);
+      if (labelMarker(lines[i]) != null ||
+          _postal.matchLine(lines[i]) != null) {
+        return null;
+      }
+    }
+    return null;
+  }
 
   /// Null when [line] does not start with a street type.
   StreetAddress? parse(String line) {
