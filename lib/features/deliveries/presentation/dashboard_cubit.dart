@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -91,10 +93,20 @@ class DashboardCubit extends Cubit<DashboardState> {
   DashboardCubit({
     required DeliveryBatchRepository batches,
     required ParcelRepository parcels,
-  }) : super(const DashboardLoading()) {
+  }) : _batches = batches,
+       _parcels = parcels,
+       super(const DashboardLoading()) {
+    _subscribe();
+  }
+
+  final DeliveryBatchRepository _batches;
+  final ParcelRepository _parcels;
+  late ActiveBatchParcels _source;
+
+  void _subscribe() {
     _source = ActiveBatchParcels(
-      batches: batches,
-      parcels: parcels,
+      batches: _batches,
+      parcels: _parcels,
       onData:
           (batch, list) => emit(
             batch == null
@@ -115,7 +127,14 @@ class DashboardCubit extends Cubit<DashboardState> {
     );
   }
 
-  late final ActiveBatchParcels _source;
+  /// Drops the current subscriptions and subscribes again. Cancelling
+  /// stops delivery at once, so the cleanup future is not awaited.
+  void retry() {
+    if (isClosed) return;
+    unawaited(_source.cancel());
+    emit(const DashboardLoading());
+    _subscribe();
+  }
 
   @override
   Future<void> close() async {

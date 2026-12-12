@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:smart_delivery_organizer/app/router.dart';
+import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
 import 'package:smart_delivery_organizer/features/deliveries/presentation/dashboard_cubit.dart';
 import 'package:smart_delivery_organizer/features/deliveries/presentation/dashboard_screen.dart';
 import 'package:smart_delivery_organizer/features/parcels/domain/parcel.dart';
@@ -86,5 +87,21 @@ void main() {
     await tester.tap(find.text('Criar lote'));
     await tester.pumpAndSettle();
     expect(pushed, [Routes.batches]);
+  });
+
+  testWidgets('failure offers a retry that resubscribes', (tester) async {
+    var calls = 0;
+    when(() => batches.watchActive()).thenAnswer(
+      (_) =>
+          calls++ == 0
+              ? Stream.error(const DatabaseException())
+              : Stream.value(null),
+    );
+    await pump(tester);
+    expect(find.text(const DatabaseException().message), findsOneWidget);
+
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sem lote ativo'), findsOneWidget);
   });
 }

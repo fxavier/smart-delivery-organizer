@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -50,11 +52,20 @@ class DeliveryGroupsCubit extends Cubit<DeliveryGroupsState> {
     required DeliveryBatchRepository batches,
     required ParcelRepository parcels,
     required DeliveryGroupingService grouping,
-  }) : _grouping = grouping,
+  }) : _batches = batches,
+       _parcelRepo = parcels,
+       _grouping = grouping,
        super(const DeliveryGroupsState()) {
+    _subscribe();
+  }
+
+  final DeliveryBatchRepository _batches;
+  final ParcelRepository _parcelRepo;
+
+  void _subscribe() {
     _source = ActiveBatchParcels(
-      batches: batches,
-      parcels: parcels,
+      batches: _batches,
+      parcels: _parcelRepo,
       onData: (batch, list) {
         _parcels = list;
         _hasBatch = batch != null;
@@ -77,10 +88,20 @@ class DeliveryGroupsCubit extends Cubit<DeliveryGroupsState> {
     );
   }
 
+  /// Drops the current subscriptions and subscribes again. Cancelling
+  /// stops delivery at once, so the cleanup future is not awaited.
+  void retry() {
+    if (isClosed) return;
+    unawaited(_source.cancel());
+    _hasBatch = false;
+    emit(const DeliveryGroupsState());
+    _subscribe();
+  }
+
   static const _n = AddressNormalizer();
 
   final DeliveryGroupingService _grouping;
-  late final ActiveBatchParcels _source;
+  late ActiveBatchParcels _source;
   List<Parcel> _parcels = const [];
   bool _hasBatch = false;
 

@@ -1,3 +1,4 @@
+import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -122,5 +123,32 @@ void main() {
     },
     build: build,
     expect: () => [const DeliveryGroupsState(status: GroupsStatus.ready)],
+  );
+
+  blocTest<DeliveryGroupsCubit, DeliveryGroupsState>(
+    'retry resubscribes after a failure',
+    setUp: () {
+      var calls = 0;
+      when(() => batches.watchActive()).thenAnswer(
+        (_) =>
+            calls++ == 0
+                ? Stream.error(const DatabaseException())
+                : Stream.value(null),
+      );
+    },
+    build: build,
+    act: (c) async {
+      await pumpEventQueue();
+      c.retry();
+    },
+    expect:
+        () => [
+          DeliveryGroupsState(
+            status: GroupsStatus.failure,
+            errorMessage: const DatabaseException().message,
+          ),
+          const DeliveryGroupsState(),
+          const DeliveryGroupsState(status: GroupsStatus.noBatch),
+        ],
   );
 }

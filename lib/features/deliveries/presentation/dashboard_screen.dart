@@ -39,7 +39,10 @@ class DashboardScreen extends StatelessWidget {
               : null,
       body: switch (state) {
         DashboardLoading() => const Center(child: CircularProgressIndicator()),
-        DashboardFailure(:final message) => Center(child: Text(message)),
+        DashboardFailure(:final message) => _Failure(
+          message: message,
+          onRetry: context.read<DashboardCubit>().retry,
+        ),
         DashboardNoBatch() => const _NoBatch(),
         DashboardReady(:final batch, :final summary) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -203,4 +206,28 @@ class _Stat extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Error message with a retry action.
+class _Failure extends StatelessWidget {
+  const _Failure({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(message, textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        FilledButton.tonalIcon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Tentar novamente'),
+        ),
+      ],
+    ),
+  );
 }

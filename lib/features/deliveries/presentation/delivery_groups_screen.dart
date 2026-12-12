@@ -33,7 +33,20 @@ class DeliveryGroupsScreen extends StatelessWidget {
           child: CircularProgressIndicator(),
         ),
         GroupsStatus.noBatch => const Center(child: Text('Sem lote ativo.')),
-        GroupsStatus.failure => Center(child: Text(state.errorMessage ?? '')),
+        GroupsStatus.failure => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(state.errorMessage ?? '', textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton.tonalIcon(
+                onPressed: cubit.retry,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Tentar novamente'),
+              ),
+            ],
+          ),
+        ),
         GroupsStatus.ready => Column(
           children: [
             Padding(

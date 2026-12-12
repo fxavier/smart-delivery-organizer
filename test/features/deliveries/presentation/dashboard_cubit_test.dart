@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -84,4 +85,28 @@ void main() {
     await cubit.close();
     await active.close();
   });
+
+  blocTest<DashboardCubit, DashboardState>(
+    'retry resubscribes after a failure',
+    setUp: () {
+      var calls = 0;
+      when(() => batches.watchActive()).thenAnswer(
+        (_) =>
+            calls++ == 0
+                ? Stream.error(const DatabaseException())
+                : Stream.value(null),
+      );
+    },
+    build: () => DashboardCubit(batches: batches, parcels: parcels),
+    act: (c) async {
+      await pumpEventQueue();
+      c.retry();
+    },
+    expect:
+        () => [
+          DashboardFailure(const DatabaseException().message),
+          const DashboardLoading(),
+          const DashboardNoBatch(),
+        ],
+  );
 }
