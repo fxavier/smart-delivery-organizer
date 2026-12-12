@@ -48,7 +48,7 @@ class FloorExtractor {
   static final _cave = RegExp(r'(?:\b(\d)\s+(?:ORD\s+)?)?\bCAVE\b');
   static final _ground = RegExp(r'(?:^|\s)(?:R\s*/\s*C|RC|RES\s+DO\s+CHAO)\b');
   static final _numbered = RegExp(
-    r'\b(\d{1,2})\s+(?:ORD\b|ANDAR\b|(?=(?:ESQ|ESQUERDO|ESQUERDA|DTO|DT|DTA|DIR|DIREITO|DIREITA|FRENTE|FRT|FTE|TRAS)\b))',
+    '\\b(\\d{1,2})\\s+(?:ORD\\b|ANDAR\\b|(?=(?:${_sides.keys.join('|')})\\b))',
   );
   static final _negative = RegExp(
     r'\b(?:piso|andar)\s*-\s*(\d)\b',
