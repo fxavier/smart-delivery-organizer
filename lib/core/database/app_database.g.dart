@@ -27,17 +27,15 @@ class $DeliveryBatchesTable extends DeliveryBatches
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _deliveryDateMeta = const VerificationMeta(
-    'deliveryDate',
-  );
   @override
-  late final GeneratedColumn<DateTime> deliveryDate = GeneratedColumn<DateTime>(
-    'delivery_date',
-    aliasedName,
-    false,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: true,
-  );
+  late final GeneratedColumnWithTypeConverter<DateTime, String> deliveryDate =
+      GeneratedColumn<String>(
+        'delivery_date',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($DeliveryBatchesTable.$converterdeliveryDate);
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -76,17 +74,6 @@ class $DeliveryBatchesTable extends DeliveryBatches
     } else if (isInserting) {
       context.missing(_nameMeta);
     }
-    if (data.containsKey('delivery_date')) {
-      context.handle(
-        _deliveryDateMeta,
-        deliveryDate.isAcceptableOrUnknown(
-          data['delivery_date']!,
-          _deliveryDateMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_deliveryDateMeta);
-    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -114,11 +101,12 @@ class $DeliveryBatchesTable extends DeliveryBatches
             DriftSqlType.string,
             data['${effectivePrefix}name'],
           )!,
-      deliveryDate:
-          attachedDatabase.typeMapping.read(
-            DriftSqlType.dateTime,
-            data['${effectivePrefix}delivery_date'],
-          )!,
+      deliveryDate: $DeliveryBatchesTable.$converterdeliveryDate.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}delivery_date'],
+        )!,
+      ),
       createdAt:
           attachedDatabase.typeMapping.read(
             DriftSqlType.dateTime,
@@ -131,12 +119,17 @@ class $DeliveryBatchesTable extends DeliveryBatches
   $DeliveryBatchesTable createAlias(String alias) {
     return $DeliveryBatchesTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<DateTime, String> $converterdeliveryDate =
+      const CalendarDayConverter();
 }
 
 class DeliveryBatchRow extends DataClass
     implements Insertable<DeliveryBatchRow> {
   final String id;
   final String name;
+
+  /// Calendar day, 'yyyy-MM-dd' (see [CalendarDayConverter]).
   final DateTime deliveryDate;
   final DateTime createdAt;
   const DeliveryBatchRow({
@@ -150,7 +143,11 @@ class DeliveryBatchRow extends DataClass
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
-    map['delivery_date'] = Variable<DateTime>(deliveryDate);
+    {
+      map['delivery_date'] = Variable<String>(
+        $DeliveryBatchesTable.$converterdeliveryDate.toSql(deliveryDate),
+      );
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -259,7 +256,7 @@ class DeliveryBatchesCompanion extends UpdateCompanion<DeliveryBatchRow> {
   static Insertable<DeliveryBatchRow> custom({
     Expression<String>? id,
     Expression<String>? name,
-    Expression<DateTime>? deliveryDate,
+    Expression<String>? deliveryDate,
     Expression<DateTime>? createdAt,
     Expression<int>? rowid,
   }) {
@@ -298,7 +295,9 @@ class DeliveryBatchesCompanion extends UpdateCompanion<DeliveryBatchRow> {
       map['name'] = Variable<String>(name.value);
     }
     if (deliveryDate.present) {
-      map['delivery_date'] = Variable<DateTime>(deliveryDate.value);
+      map['delivery_date'] = Variable<String>(
+        $DeliveryBatchesTable.$converterdeliveryDate.toSql(deliveryDate.value),
+      );
     }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
@@ -2475,10 +2474,11 @@ class $$DeliveryBatchesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<DateTime> get deliveryDate => $composableBuilder(
-    column: $table.deliveryDate,
-    builder: (column) => ColumnFilters(column),
-  );
+  ColumnWithTypeConverterFilters<DateTime, DateTime, String> get deliveryDate =>
+      $composableBuilder(
+        column: $table.deliveryDate,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
@@ -2530,7 +2530,7 @@ class $$DeliveryBatchesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<DateTime> get deliveryDate => $composableBuilder(
+  ColumnOrderings<String> get deliveryDate => $composableBuilder(
     column: $table.deliveryDate,
     builder: (column) => ColumnOrderings(column),
   );
@@ -2556,10 +2556,11 @@ class $$DeliveryBatchesTableAnnotationComposer
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
 
-  GeneratedColumn<DateTime> get deliveryDate => $composableBuilder(
-    column: $table.deliveryDate,
-    builder: (column) => column,
-  );
+  GeneratedColumnWithTypeConverter<DateTime, String> get deliveryDate =>
+      $composableBuilder(
+        column: $table.deliveryDate,
+        builder: (column) => column,
+      );
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);

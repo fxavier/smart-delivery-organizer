@@ -5,6 +5,7 @@ import '../../features/parcels/domain/parcel.dart';
 import '../../features/scanning/domain/scan_log.dart';
 import 'tables/app_settings.dart';
 import 'tables/buildings.dart';
+import 'tables/calendar_day_converter.dart';
 import 'tables/delivery_batches.dart';
 import 'tables/parcels.dart';
 import 'tables/scan_logs.dart';
@@ -20,7 +21,9 @@ part 'app_database.g.dart';
 /// - enums are stored as their `name` (text) — renaming an enum value
 ///   needs a data migration;
 /// - DateTimes use drift's default encoding: INTEGER unix time in whole
-///   SECONDS (sub-second precision is dropped, read back as local time).
+///   SECONDS (sub-second precision is dropped, read back as local time);
+///   except `delivery_batches.delivery_date`, a calendar day stored as
+///   'yyyy-MM-dd' TEXT (see [CalendarDayConverter]).
 ///   Repositories return rows read back from the database so callers
 ///   always see the stored value.
 @DriftDatabase(

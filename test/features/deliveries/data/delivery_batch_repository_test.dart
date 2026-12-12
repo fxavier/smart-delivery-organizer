@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_delivery_organizer/core/database/app_database.dart';
@@ -27,6 +28,40 @@ void main() {
     expect(created.name, 'Segunda');
     expect(created.deliveryDate, day);
     expect(await batches.watchActive().first, created);
+  });
+
+  group('deliveryDate is a calendar day', () {
+    Future<String> storedDay(String id) async => (await db
+            .customSelect(
+              'SELECT delivery_date FROM delivery_batches WHERE id = ?',
+              variables: [Variable.withString(id)],
+            )
+            .getSingle())
+        .read<String>('delivery_date');
+
+    test('a UTC date keeps its day and reads back as local midnight', () async {
+      final b = await batches.create(
+        name: 'UTC',
+        deliveryDate: DateTime.utc(2026, 3, 2),
+      );
+
+      expect(await storedDay(b.id), '2026-03-02');
+      expect(b.deliveryDate, DateTime(2026, 3, 2));
+      expect(b.deliveryDate.isUtc, isFalse);
+    });
+
+    test('a local date-time drops the time of day', () async {
+      final b = await batches.create(
+        name: 'Local',
+        deliveryDate: DateTime(2026, 12, 31, 23, 59),
+      );
+
+      expect(await storedDay(b.id), '2026-12-31');
+      expect(
+        (await batches.watchAll().first).single.deliveryDate,
+        DateTime(2026, 12, 31),
+      );
+    });
   });
 
   test('no active batch before any is created', () async {

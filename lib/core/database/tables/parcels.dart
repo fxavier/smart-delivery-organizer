@@ -11,6 +11,7 @@ import 'delivery_batches.dart';
 @TableIndex(name: 'parcels_building_id_idx', columns: {#buildingId})
 class Parcels extends Table {
   TextColumn get id => text()();
+
   /// Case-insensitive: 'pt123' and 'PT123' are the same parcel, both for
   /// the UNIQUE constraint and for `=` comparisons on this column.
   TextColumn get trackingNumber =>
