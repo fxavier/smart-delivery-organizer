@@ -2,7 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/errors/app_exception.dart';
-import 'label_camera.dart';
+import '../../domain/camera/label_camera.dart';
 
 /// [LabelCamera] backed by the camera package. The [CameraController] lives
 /// only between [open] and [close]; it is disposed right after capture.

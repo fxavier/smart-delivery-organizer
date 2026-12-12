@@ -2,7 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
-import 'package:smart_delivery_organizer/features/scanning/data/camera/barcode_camera.dart';
+import 'package:smart_delivery_organizer/features/scanning/domain/camera/barcode_camera.dart';
 import 'package:smart_delivery_organizer/features/scanning/data/camera/camera_package_label_camera.dart';
 import 'package:smart_delivery_organizer/features/scanning/data/camera/mobile_scanner_barcode_camera.dart';
 

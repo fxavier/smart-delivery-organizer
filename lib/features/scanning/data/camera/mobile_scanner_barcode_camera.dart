@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../core/errors/app_exception.dart';
-import 'barcode_camera.dart';
+import '../../domain/camera/barcode_camera.dart';
 
 /// Linear and common 2D symbologies seen on carrier labels (DPD labels
 /// commonly carry Code 128, but no carrier-specific format is assumed).

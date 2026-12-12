@@ -4,8 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../parcels/domain/parcel_repository.dart';
-import '../data/camera/barcode_camera.dart';
-import '../data/camera/label_camera.dart';
+import '../domain/camera/barcode_camera.dart';
+import '../domain/camera/label_camera.dart';
 import '../domain/extraction/extracted_parcel_data.dart';
 import '../domain/extraction/parcel_data_extractor.dart';
 import '../domain/ocr_service.dart';

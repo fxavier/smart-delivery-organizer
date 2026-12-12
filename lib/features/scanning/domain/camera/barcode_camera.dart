@@ -12,7 +12,8 @@ class DetectedBarcode extends Equatable {
   List<Object?> get props => [value, format];
 }
 
-/// Live barcode scanning camera. Implementations throw [AppException]
+/// Live barcode scanning camera (port; adapter in data/camera). Implementations
+/// throw [AppException]
 /// subtypes only (CameraPermissionDeniedException / CameraUnavailableException).
 abstract interface class BarcodeCamera {
   /// Detections while running. Stream errors are per-frame decode failures.
