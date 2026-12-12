@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/errors/app_exception.dart';
+import '../../../core/utils/address_normalizer.dart';
 import '../../deliveries/domain/delivery_batch_repository.dart';
 import '../../scanning/domain/extraction/extracted_parcel_data.dart';
 import '../../scanning/domain/extraction/floor_extractor.dart';
@@ -158,13 +159,21 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
   /// Floor as typed ('R/C', '2 Esq') → canonical form (see floor.dart), so
   /// grouping orders it correctly. A typed apartment wins over one found in
   /// the floor text.
+  static const _normalizer = AddressNormalizer();
+
   static ParcelDraft _withCanonicalFloor(ParcelDraft d) {
     final info = const FloorExtractor().canonicalise(d.floor ?? '');
-    final typed = d.apartment?.trim().toUpperCase();
-    return d.withFloor(
-      floor: info.floor,
-      apartment: (typed == null || typed.isEmpty) ? info.apartment : typed,
-    );
+    final typed = _normalizer.text(d.apartment ?? '');
+    final found = info.apartment;
+    // Typed apartment wins; an apartment read from the floor field that the
+    // typed one does not already mention is kept beside it, never dropped.
+    final apartment =
+        typed.isEmpty
+            ? found
+            : (found == null || typed.split(' ').contains(found))
+            ? typed
+            : '$typed $found';
+    return d.withFloor(floor: info.floor, apartment: apartment);
   }
 
   static ParcelField _toParcelField(ExtractionField f) => switch (f) {

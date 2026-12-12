@@ -290,10 +290,10 @@ void main() {
       expect(saved.apartment, 'ESQ');
     });
 
-    test('a typed apartment is kept over the one in the floor text', () async {
+    test('a typed apartment is kept with the one in the floor text', () async {
       final saved = await savedDraftFor(typed('2 Esq', apartment: 'B'));
       expect(saved.floor, '2');
-      expect(saved.apartment, 'B');
+      expect(saved.apartment, 'B ESQ');
     });
 
     test('a typed apartment is stored uppercased', () async {
@@ -304,7 +304,7 @@ void main() {
     test('unrecognised floor text is kept', () async {
       final saved = await savedDraftFor(typed('Mezanino Esq', apartment: 'B'));
       expect(saved.floor, 'MEZANINO ESQ');
-      expect(saved.apartment, 'B');
+      expect(saved.apartment, 'B ESQ');
     });
 
     test('editing a parcel canonicalises the floor too', () async {
@@ -325,6 +325,23 @@ void main() {
       expect(saved.floor, 'RC');
       expect(saved.apartment, 'DTO');
     });
+
+    test(
+      'a side word in the floor field is kept beside a typed apartment',
+      () async {
+        final saved = await savedDraftFor(typed('Esq', apartment: 'b'));
+        expect(saved.floor, isNull);
+        expect(saved.apartment, 'B ESQ');
+      },
+    );
+
+    test(
+      'a typed apartment loses its diacritics like extracted ones',
+      () async {
+        final saved = await savedDraftFor(typed('2', apartment: 'Trás'));
+        expect(saved.apartment, 'TRAS');
+      },
+    );
 
     test('canonical values stay unchanged; blank → unknown', () async {
       expect((await savedDraftFor(typed('CAVE2'))).floor, 'CAVE2');

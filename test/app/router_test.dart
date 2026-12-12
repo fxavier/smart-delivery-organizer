@@ -10,6 +10,7 @@ import 'package:smart_delivery_organizer/features/deliveries/domain/grouping/del
 import 'package:smart_delivery_organizer/features/parcels/domain/parcel_repository.dart';
 import 'package:smart_delivery_organizer/features/scanning/domain/extraction/parcel_data_extractor.dart';
 import 'package:smart_delivery_organizer/features/scanning/domain/ocr_service.dart';
+import 'package:smart_delivery_organizer/features/scanning/domain/scan_draft.dart';
 import 'package:smart_delivery_organizer/features/scanning/domain/scan_log_repository.dart';
 
 void main() {
@@ -25,6 +26,22 @@ void main() {
         expect(
           () => onGenerateRoute(settings),
           throwsArgumentError,
+          reason: settings.name,
+        );
+      }
+    });
+
+    test('routes with the right argument build a page', () {
+      for (final settings in const [
+        RouteSettings(name: Routes.confirmParcel, arguments: ScanDraft()),
+        RouteSettings(name: Routes.parcelDetails, arguments: 'p1'),
+        RouteSettings(name: Routes.groups),
+        RouteSettings(name: Routes.batches),
+        RouteSettings(name: Routes.settings),
+      ]) {
+        expect(
+          onGenerateRoute(settings),
+          isA<PageRoute<void>>(),
           reason: settings.name,
         );
       }
