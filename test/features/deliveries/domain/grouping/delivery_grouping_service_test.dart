@@ -63,4 +63,59 @@ void main() {
     expect(groups.every((g) => g.buildingId == null), isTrue);
     expect(groups.every((g) => g.parcelCount == 1), isTrue);
   });
+
+  test('different numbers, postal codes or entrances stay apart', () {
+    final groups = service.group([
+      parcel('p1', buildingId: 'b-100'),
+      parcel('p2', buildingId: 'b-100A', number: '100A'),
+      parcel('p3', buildingId: 'b-100-cp', postal: '3000-124'),
+      parcel('p4', buildingId: 'b-100-ea', entrance: 'A'),
+    ]);
+
+    expect(groups, hasLength(4));
+  });
+
+  test('a shared buildingId is trusted even if addresses differ '
+      '(manual reassignment wins)', () {
+    final groups = service.group([
+      parcel('p1', buildingId: 'b-x', number: '100'),
+      parcel('p2', buildingId: 'b-x', number: '102'),
+    ]);
+
+    expect(groups, hasLength(1));
+    expect(groups.single.parcelCount, 2);
+  });
+
+  group('addressLabel', () {
+    test('street, number — postal code city', () {
+      final g = service.group([parcel('p1')]).single;
+      expect(g.addressLabel, 'Rua da Sofia, 100 — 3000-123 Coimbra');
+    });
+
+    test('includes the entrance when known', () {
+      final g = service.group([parcel('p1', entrance: 'B')]).single;
+      expect(g.addressLabel, 'Rua da Sofia, 100, Entrada B — 3000-123 Coimbra');
+    });
+
+    test('does not repeat "Entrada" or show a blank entrance', () {
+      final a = service.group([parcel('p1', entrance: 'Entrada C')]).single;
+      final b = service.group([parcel('p2', entrance: '  ')]).single;
+      expect(a.addressLabel, 'Rua da Sofia, 100, Entrada C — 3000-123 Coimbra');
+      expect(b.addressLabel, 'Rua da Sofia, 100 — 3000-123 Coimbra');
+    });
+
+    test('is taken from the first parcel in stable order, '
+        'whatever the input order', () {
+      final a = parcel('a', floor: '1', street: 'R. da Sofia');
+      final b = parcel('b', floor: 'RC', street: 'Rua da Sofia');
+      expect(
+        service.group([a, b]).single.addressLabel,
+        service.group([b, a]).single.addressLabel,
+      );
+      expect(
+        service.group([a, b]).single.addressLabel,
+        startsWith('Rua da Sofia,'),
+      );
+    });
+  });
 }
