@@ -71,3 +71,18 @@ class ParcelValidator {
 
   static bool _isBlank(String? v) => v == null || v.trim().isEmpty;
 }
+
+extension ParcelDraftFields on ParcelDraft {
+  /// The value of [field] in this draft (null/blank when absent).
+  String? valueOf(ParcelField field) => switch (field) {
+    ParcelField.trackingNumber => trackingNumber,
+    ParcelField.recipientName => recipientName,
+    ParcelField.street => street,
+    ParcelField.buildingNumber => buildingNumber,
+    ParcelField.postalCode => postalCode,
+    ParcelField.city => city,
+    ParcelField.floor => floor,
+    ParcelField.apartment => apartment,
+    ParcelField.entrance => entrance,
+  };
+}

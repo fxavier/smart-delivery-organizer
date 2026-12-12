@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../deliveries/domain/delivery_batch_repository.dart';
+import '../../scanning/domain/extraction/extracted_parcel_data.dart';
 import '../../scanning/domain/scan_draft.dart';
 import '../domain/parcel.dart';
 import '../domain/parcel_repository.dart';
@@ -53,6 +54,7 @@ class ParcelConfirmationState extends Equatable {
     ParcelValidation? validation,
     ConfirmationStatus? status,
     bool? showErrors,
+    Map<ParcelField, String>? fieldWarnings,
     AppException? failure,
     Parcel? saved,
   }) => ParcelConfirmationState(
@@ -60,7 +62,7 @@ class ParcelConfirmationState extends Equatable {
     validation: validation ?? this.validation,
     status: status ?? this.status,
     showErrors: showErrors ?? this.showErrors,
-    fieldWarnings: fieldWarnings,
+    fieldWarnings: fieldWarnings ?? this.fieldWarnings,
     generalWarnings: generalWarnings,
     rawText: rawText,
     isEdit: isEdit,
@@ -142,8 +144,7 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
       validation: validator.validate(draft),
       fieldWarnings: {
         for (final w in warnings)
-          if (w.field != null)
-            ParcelField.values.byName(w.field!.name): w.message,
+          if (w.field case final f?) _toParcelField(f): w.message,
       },
       generalWarnings: [
         for (final w in warnings)
@@ -153,6 +154,17 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
     );
   }
 
+  static ParcelField _toParcelField(ExtractionField f) => switch (f) {
+    ExtractionField.recipientName => ParcelField.recipientName,
+    ExtractionField.street => ParcelField.street,
+    ExtractionField.buildingNumber => ParcelField.buildingNumber,
+    ExtractionField.postalCode => ParcelField.postalCode,
+    ExtractionField.city => ParcelField.city,
+    ExtractionField.floor => ParcelField.floor,
+    ExtractionField.apartment => ParcelField.apartment,
+    ExtractionField.entrance => ParcelField.entrance,
+  };
+
   void changed(ParcelDraft draft) {
     if (state.status == ConfirmationStatus.saving) return;
     emit(
@@ -160,6 +172,13 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
         draft: draft,
         validation: _validator.validate(draft),
         status: ConfirmationStatus.editing,
+        // An extraction warning no longer applies once the courier edits
+        // that field.
+        fieldWarnings: {
+          for (final e in state.fieldWarnings.entries)
+            if (draft.valueOf(e.key) == state.draft.valueOf(e.key))
+              e.key: e.value,
+        },
       ),
     );
   }

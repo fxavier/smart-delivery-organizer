@@ -212,6 +212,28 @@ void main() {
     await expectLater(save, completes);
     expect(states.map((s) => s.status), [ConfirmationStatus.saving]);
   });
+
+  test('an extraction warning clears once its field is edited', () {
+    final cubit = build();
+    cubit.changed(validDraft.copyWithReview(true));
+    expect(cubit.state.fieldWarnings, {ParcelField.floor: 'Piso ambíguo.'});
+
+    cubit.changed(
+      const ParcelDraft(
+        trackingNumber: 'PT123',
+        recipientName: 'Ana Silva',
+        street: 'Rua da Sofia',
+        buildingNumber: '10',
+        postalCode: '3000-123',
+        city: 'Coimbra',
+        floor: '3',
+        apartment: 'ESQ',
+        requiresReview: true,
+      ),
+    );
+    expect(cubit.state.fieldWarnings, isEmpty);
+    expect(cubit.state.generalWarnings, ['Leitura fraca.']);
+  });
 }
 
 extension on ParcelDraft {
