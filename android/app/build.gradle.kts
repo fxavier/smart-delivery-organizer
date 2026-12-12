@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.smartdelivery.smart_delivery_organizer"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36 // androidx.camera 1.6 requires 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
