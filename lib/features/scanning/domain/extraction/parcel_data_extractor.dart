@@ -35,11 +35,13 @@ class ParcelDataExtractor {
   ExtractedParcelData extract(OcrResult ocr) {
     final lines = _lines(ocr);
     final texts = [for (final l in lines) l.text];
+    final blocks = [for (final l in lines) l.block];
     final pc = _postal.extract(
       texts,
       blockAreas: [for (final l in lines) l.area],
+      blocks: blocks,
     );
-    final street = _address.find(texts, postalLine: pc.line);
+    final street = _address.find(texts, postalLine: pc.line, blocks: blocks);
     final name = _recipient.extract(
       texts,
       streetLine: street?.line,
@@ -126,14 +128,14 @@ class ParcelDataExtractor {
     if (ocr.blocks.isEmpty) {
       return [
         for (final t in ocr.fullText.split(RegExp(r'\r?\n')))
-          if (t.trim().isNotEmpty) _Line(t, null, null),
+          if (t.trim().isNotEmpty) _Line(t, null, null, 0),
       ];
     }
     return [
-      for (final b in ocr.blocks)
+      for (final (i, b) in ocr.blocks.indexed)
         for (final l in b.lines)
           if (l.text.trim().isNotEmpty)
-            _Line(l.text, l.confidence, _area(b.bounds)),
+            _Line(l.text, l.confidence, _area(b.bounds), i),
     ];
   }
 
@@ -142,8 +144,11 @@ class ParcelDataExtractor {
 }
 
 class _Line {
-  const _Line(this.text, this.confidence, this.area);
+  const _Line(this.text, this.confidence, this.area, this.block);
   final String text;
   final double? confidence;
   final double? area;
+
+  /// OCR block index; every fullText line shares block 0.
+  final int block;
 }

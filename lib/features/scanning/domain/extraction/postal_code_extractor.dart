@@ -59,8 +59,16 @@ class PostalCodeExtractor {
   /// if several distinct codes remain, the one in the largest block
   /// ([blockAreas], one per line) wins, else the last one — flagged
   /// [PostalCodeResult.ambiguous].
-  PostalCodeResult extract(List<String> lines, {List<double?>? blockAreas}) {
-    final roles = labelRoles(lines, endsAddress: (l) => matchLine(l) != null);
+  PostalCodeResult extract(
+    List<String> lines, {
+    List<double?>? blockAreas,
+    List<int>? blocks,
+  }) {
+    final roles = labelRoles(
+      lines,
+      endsAddress: (l) => matchLine(l) != null,
+      blocks: blocks,
+    );
     final found = <(int, PostalCodeMatch)>[
       for (var i = 0; i < lines.length; i++)
         if (matchLine(lines[i]) case final m?) (i, m),

@@ -97,10 +97,10 @@ class AddressExtractor {
   /// marker or another address's postal line. Without: the last street line
   /// of the recipient section (or outside sender sections), flagged
   /// [StreetPick.ambiguous] when several different streets qualify.
-  StreetPick? find(List<String> lines, {int? postalLine}) {
+  StreetPick? find(List<String> lines, {int? postalLine, List<int>? blocks}) {
     if (postalLine != null) return _above(lines, postalLine);
     bool ends(String l) => _postal.matchLine(l) != null;
-    final roles = labelRoles(lines, endsAddress: ends);
+    final roles = labelRoles(lines, endsAddress: ends, blocks: blocks);
     final found = <StreetPick>[
       for (var i = 0; i < lines.length; i++)
         if (parse(lines[i]) case final s?) StreetPick(s, i),

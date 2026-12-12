@@ -107,6 +107,16 @@ void main() {
       expect((r.match?.code, r.ambiguous), ('1000-001', true));
     });
 
+    test('a section also ends at an OCR block boundary', () {
+      const lines = [
+        'Remetente: Loja Fictícia Lda',
+        'Ana Exemplo',
+        'Rua Teste 1',
+        '1000-001 Lisboa',
+      ];
+      expect(p.extract(lines, blocks: [0, 1, 1, 1]).match?.code, '1000-001');
+    });
+
     test('the same code twice is not ambiguous', () {
       final r = p.extract(['1000-001 Lisboa', '1000-001 LISBOA']);
       expect(r.ambiguous, isFalse);

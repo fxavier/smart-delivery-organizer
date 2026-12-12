@@ -214,4 +214,28 @@ void main() {
       );
     }
   });
+
+  test('a one-line sender block does not swallow the recipient block', () {
+    final r = x.extract(
+      ocr([
+        block(['Remetente: Loja Fictícia Lda']),
+        block(['Ana Exemplo', 'Rua Teste 1', '1000-001 Lisboa']),
+      ]),
+    );
+    expect((r.recipientName, r.street), ('Ana Exemplo', 'Rua Teste'));
+    expect((r.postalCode, r.city), ('1000-001', 'Lisboa'));
+    expect(r.warnings, isEmpty);
+  });
+
+  test('a marker alone in its block applies to the next block', () {
+    final r = x.extract(
+      ocr([
+        block(['Loja Fictícia Lda', 'Av. Modelo 50', '4000-123 Porto']),
+        block(['Destinatário:']),
+        block(['Ana Exemplo', 'Rua Teste 1', '1000-001 Lisboa']),
+      ]),
+    );
+    expect((r.postalCode, r.recipientName), ('1000-001', 'Ana Exemplo'));
+    expect(r.warnings, isEmpty);
+  });
 }

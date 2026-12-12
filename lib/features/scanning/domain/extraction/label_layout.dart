@@ -7,8 +7,8 @@
 ///   'Expedidor', 'Sender', 'Shipper', 'Devolver a', 'Return to', or
 ///   'De:'/'From:') opens a sender section.
 /// - A section runs until the next marker or until the line that closes an
-///   address (the postal-code line), whichever comes first; later lines are
-///   [LabelRole.unknown].
+///   address (the postal-code line) or the end of its OCR block, whichever
+///   comes first; later lines are [LabelRole.unknown].
 library;
 
 enum LabelRole { unknown, recipient, sender }
@@ -55,16 +55,25 @@ LabelMarker? labelMarker(String line) {
 }
 
 /// Role of each line; [endsAddress] marks the line that closes an address.
+/// With [blocks] (OCR block index per line) a section also ends at a block
+/// boundary, unless the block ended with a bare marker line ('Destinatário:'),
+/// which then applies to the next block.
 List<LabelRole> labelRoles(
   List<String> lines, {
   required bool Function(String line) endsAddress,
+  List<int>? blocks,
 }) {
   var current = LabelRole.unknown;
+  var carry = false;
   final roles = <LabelRole>[];
-  for (final line in lines) {
-    current = labelMarker(line)?.role ?? current;
+  for (var i = 0; i < lines.length; i++) {
+    final newBlock = blocks != null && i > 0 && blocks[i] != blocks[i - 1];
+    if (newBlock && !carry) current = LabelRole.unknown;
+    final marker = labelMarker(lines[i]);
+    current = marker?.role ?? current;
     roles.add(current);
-    if (endsAddress(line)) current = LabelRole.unknown;
+    carry = marker != null && marker.inlineText.isEmpty;
+    if (endsAddress(lines[i])) current = LabelRole.unknown;
   }
   return roles;
 }
