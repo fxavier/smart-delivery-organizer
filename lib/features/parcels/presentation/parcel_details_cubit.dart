@@ -6,30 +6,7 @@ import '../../buildings/domain/building.dart';
 import '../../buildings/domain/building_repository.dart';
 import '../domain/parcel.dart';
 import '../domain/parcel_repository.dart';
-
-/// Status changes offered for a parcel in [current] status. Going back to
-/// pending is only possible from delivered or failed (undo a mistake).
-List<ParcelStatus> allowedStatusChanges(ParcelStatus current) =>
-    switch (current) {
-      ParcelStatus.pending => const [
-        ParcelStatus.outForDelivery,
-        ParcelStatus.delivered,
-        ParcelStatus.failed,
-        ParcelStatus.returned,
-      ],
-      ParcelStatus.outForDelivery => const [
-        ParcelStatus.delivered,
-        ParcelStatus.failed,
-        ParcelStatus.returned,
-      ],
-      ParcelStatus.delivered => const [ParcelStatus.pending],
-      ParcelStatus.failed => const [
-        ParcelStatus.pending,
-        ParcelStatus.outForDelivery,
-        ParcelStatus.returned,
-      ],
-      ParcelStatus.returned => const [],
-    };
+import '../domain/parcel_status_rules.dart';
 
 class ParcelDetailsState extends Equatable {
   const ParcelDetailsState({
@@ -68,8 +45,7 @@ class ParcelDetailsCubit extends Cubit<ParcelDetailsState> {
 
   Future<void> updateStatus(ParcelStatus status) async {
     final current = state.parcel;
-    if (current == null ||
-        !allowedStatusChanges(current.status).contains(status)) {
+    if (current == null || !canChangeStatus(current.status, status)) {
       return;
     }
     await _run(() => _parcels.updateStatus(parcelId, status));

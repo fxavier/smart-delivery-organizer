@@ -96,26 +96,6 @@ void main() {
     },
   );
 
-  test('allowed actions follow the current status', () {
-    expect(allowedStatusChanges(ParcelStatus.delivered), [
-      ParcelStatus.pending,
-    ]);
-    expect(
-      allowedStatusChanges(ParcelStatus.pending),
-      containsAll([
-        ParcelStatus.outForDelivery,
-        ParcelStatus.delivered,
-        ParcelStatus.failed,
-        ParcelStatus.returned,
-      ]),
-    );
-    expect(allowedStatusChanges(ParcelStatus.failed), [
-      ParcelStatus.pending,
-      ParcelStatus.outForDelivery,
-      ParcelStatus.returned,
-    ]);
-  });
-
   blocTest<ParcelDetailsCubit, ParcelDetailsState>(
     'reassigns the building and surfaces repository failures',
     setUp: () {

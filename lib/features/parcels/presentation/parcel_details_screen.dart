@@ -7,6 +7,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../buildings/domain/building.dart';
 import '../domain/floor.dart';
 import '../domain/parcel.dart';
+import '../domain/parcel_status_rules.dart';
 import 'parcel_confirmation_screen.dart';
 import 'parcel_details_cubit.dart';
 
