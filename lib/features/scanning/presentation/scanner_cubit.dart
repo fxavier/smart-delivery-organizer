@@ -441,10 +441,15 @@ enum ManualEntryResult {
   unavailable,
 }
 
-final _trackingPattern = RegExp(r'^[A-Z0-9]{6,40}$');
+/// Letters, digits and '%' only — no spaces or punctuation, so address-like
+/// text never passes. '%' is allowed because DPD's main Code 128 value is
+/// reportedly a 28-character string with a '%' prefix and an embedded postal
+/// code. UNVERIFIED: the real DPD format must be confirmed against physical
+/// labels. The value is stored as read and never parsed for address data.
+final _trackingPattern = RegExp(r'^[A-Z0-9%]{6,40}$');
 
 /// Normalises a tracking number (typed or scanned): trimmed, uppercase,
-/// 6–40 letters or digits. Returns null when invalid.
+/// 6–40 characters from [A-Z0-9%]. Returns null when invalid.
 String? parseTrackingNumber(String raw) {
   final value = raw.trim().toUpperCase();
   return _trackingPattern.hasMatch(value) ? value : null;

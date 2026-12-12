@@ -406,6 +406,16 @@ void main() {
       expect(parseTrackingNumber('   '), isNull);
     });
 
+    test('a %-prefixed 28-char carrier value is kept as read; address text '
+        'is still rejected', () {
+      const dpdLike = '%0001100060123456789012345PT';
+      expect(dpdLike.length, 28);
+      expect(parseTrackingNumber(dpdLike), dpdLike);
+      expect(parseTrackingNumber('RUA DO OURO 12, 1100-060 LISBOA'), isNull);
+      expect(parseTrackingNumber('1100-060'), isNull);
+      expect(parseTrackingNumber('AB 123456'), isNull);
+    });
+
     late ManualEntryResult result;
 
     blocTest<ScannerCubit, ScannerState>(
