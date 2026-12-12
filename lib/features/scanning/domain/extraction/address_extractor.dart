@@ -55,10 +55,54 @@ class AddressExtractor {
   static const _n = AddressNormalizer();
   static const _floors = FloorExtractor();
 
+  // Covers every AddressNormalizer street type (tested), plus accented forms.
+  static const _typeWords = [
+    'rua',
+    'avenida',
+    'travessa',
+    'largo',
+    'praça',
+    'praca',
+    'estrada',
+    'alameda',
+    'beco',
+    'calçada',
+    'calcada',
+    'urbanização',
+    'urbanizacao',
+    'quinta',
+    'rotunda',
+  ];
+  static const _typeAbbreviations = [
+    'r',
+    'av',
+    'ave',
+    'avn',
+    'avda',
+    'tv',
+    'trv',
+    'trav',
+    'lg',
+    'lgo',
+    'pc',
+    'pç',
+    'pca',
+    'pr',
+    'est',
+    'estr',
+    'al',
+    'alam',
+    'bc',
+    'bco',
+    'calc',
+    'cc',
+    'urb',
+    'qta',
+    'rot',
+  ];
   static final _streetType = RegExp(
-    r'^(?:rua|r\.|r|avenida|avda\.?|av\.?|travessa|trav\.?|tv\.?|largo|lgo\.?|'
-    r'lg\.?|praça|praca|pç\.?|pc\.?|estrada|estr\.?|est\.|alameda|al\.?|beco|'
-    r'bc\.?|calçada|calcada|urbanização|urbanizacao|urb\.?)(?=\s|$)',
+    '^(?:${_typeWords.join('|')}|(?:${_typeAbbreviations.join('|')})\\.?)'
+    r'(?=\s|$)',
     caseSensitive: false,
   );
 

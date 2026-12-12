@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_delivery_organizer/core/utils/address_normalizer.dart';
 import 'package:smart_delivery_organizer/features/scanning/domain/extraction/address_extractor.dart';
 
 void main() {
@@ -90,6 +91,55 @@ void main() {
         const StreetAddress(street: 'Rua Exemplo'),
       );
       expect(a.parse('Rua Exemplo 3º Esq')?.buildingNumber, isNull);
+    });
+
+    test('every AddressNormalizer street type is a street line', () {
+      // Mirrors AddressNormalizer._streetTypes (private); the expansion check
+      // below fails if an entry here drifts from the normaliser.
+      const types = {
+        'R': 'RUA',
+        'AV': 'AVENIDA',
+        'AVE': 'AVENIDA',
+        'AVN': 'AVENIDA',
+        'AVDA': 'AVENIDA',
+        'TV': 'TRAVESSA',
+        'TRV': 'TRAVESSA',
+        'TRAV': 'TRAVESSA',
+        'LG': 'LARGO',
+        'LGO': 'LARGO',
+        'PC': 'PRACA',
+        'PCA': 'PRACA',
+        'PR': 'PRACA',
+        'EST': 'ESTRADA',
+        'ESTR': 'ESTRADA',
+        'AL': 'ALAMEDA',
+        'ALAM': 'ALAMEDA',
+        'BC': 'BECO',
+        'BCO': 'BECO',
+        'CALC': 'CALCADA',
+        'CC': 'CALCADA',
+        'URB': 'URBANIZACAO',
+        'QTA': 'QUINTA',
+        'ROT': 'ROTUNDA',
+      };
+      const n = AddressNormalizer();
+      final words = {
+        ...types.values,
+        'Praça',
+        'Calçada',
+        'Urbanização',
+        'Quinta',
+        'Rotunda',
+      };
+      types.forEach((abbr, word) {
+        expect(n.street('$abbr Teste 1').split(' ').first, word, reason: abbr);
+        for (final form in ['$abbr Teste 1', '$abbr. Teste 1']) {
+          expect(a.parse(form)?.buildingNumber, '1', reason: form);
+        }
+      });
+      for (final w in words) {
+        expect(a.isStreetLine('$w Teste 1'), isTrue, reason: w);
+      }
     });
 
     test('lines that do not start with a street type are not streets', () {
