@@ -1,0 +1,212 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
+import 'package:smart_delivery_organizer/features/parcels/domain/parcel.dart';
+import 'package:smart_delivery_organizer/features/parcels/domain/parcel_validator.dart';
+import 'package:smart_delivery_organizer/features/parcels/presentation/parcel_confirmation_cubit.dart';
+import 'package:smart_delivery_organizer/features/scanning/domain/extraction/extracted_parcel_data.dart';
+import 'package:smart_delivery_organizer/features/scanning/domain/scan_draft.dart';
+
+import 'test_doubles.dart';
+
+void main() {
+  late MockParcelRepository parcels;
+  late MockDeliveryBatchRepository batches;
+
+  setUpAll(registerFallbacks);
+
+  setUp(() {
+    parcels = MockParcelRepository();
+    batches = MockDeliveryBatchRepository();
+    when(() => batches.watchActive()).thenAnswer((_) => Stream.value(batch));
+  });
+
+  const scan = ScanDraft(
+    trackingNumber: 'PT123',
+    extracted: ExtractedParcelData(
+      recipientName: 'Ana Silva',
+      street: 'Rua da Sofia',
+      buildingNumber: '10',
+      postalCode: '3000-123',
+      city: 'Coimbra',
+      floor: '2',
+      apartment: 'ESQ',
+      warnings: [
+        ExtractionWarning(
+          ExtractionField.floor,
+          WarningKind.ambiguous,
+          'Piso ambíguo.',
+        ),
+        ExtractionWarning(null, WarningKind.lowConfidence, 'Leitura fraca.'),
+      ],
+      rawText: 'ANA SILVA\nRUA DA SOFIA 10',
+    ),
+  );
+
+  ParcelConfirmationCubit build() => ParcelConfirmationCubit.create(
+    scan: scan,
+    parcels: parcels,
+    batches: batches,
+  );
+
+  test('starts editing with the extracted draft and its warnings', () {
+    final cubit = build();
+    expect(cubit.state.status, ConfirmationStatus.editing);
+    expect(cubit.state.draft, validDraft.copyWithReview(true));
+    expect(cubit.state.fieldWarnings, {ParcelField.floor: 'Piso ambíguo.'});
+    expect(cubit.state.generalWarnings, ['Leitura fraca.']);
+    expect(cubit.state.rawText, 'ANA SILVA\nRUA DA SOFIA 10');
+    expect(cubit.state.isEdit, isFalse);
+  });
+
+  final saved = parcel('p1');
+
+  blocTest<ParcelConfirmationCubit, ParcelConfirmationState>(
+    'saves a valid draft into the active batch',
+    setUp: () {
+      when(
+        () => parcels.create(any(), batchId: any(named: 'batchId')),
+      ).thenAnswer((_) async => saved);
+    },
+    build: build,
+    act: (c) => c.save(),
+    expect:
+        () => [
+          isA<ParcelConfirmationState>().having(
+            (s) => s.status,
+            'status',
+            ConfirmationStatus.saving,
+          ),
+          isA<ParcelConfirmationState>()
+              .having((s) => s.status, 'status', ConfirmationStatus.saved)
+              .having((s) => s.saved, 'saved', saved),
+        ],
+    verify: (_) {
+      verify(
+        () => parcels.create(validDraft.copyWithReview(true), batchId: 'b1'),
+      ).called(1);
+    },
+  );
+
+  blocTest<ParcelConfirmationCubit, ParcelConfirmationState>(
+    'reports a duplicate tracking number',
+    setUp: () {
+      when(
+        () => parcels.create(any(), batchId: any(named: 'batchId')),
+      ).thenThrow(const DuplicateTrackingNumberException('PT123'));
+    },
+    build: build,
+    act: (c) => c.save(),
+    expect:
+        () => [
+          isA<ParcelConfirmationState>().having(
+            (s) => s.status,
+            'status',
+            ConfirmationStatus.saving,
+          ),
+          isA<ParcelConfirmationState>()
+              .having((s) => s.status, 'status', ConfirmationStatus.failure)
+              .having(
+                (s) => s.failure,
+                'failure',
+                isA<DuplicateTrackingNumberException>(),
+              ),
+        ],
+  );
+
+  blocTest<ParcelConfirmationCubit, ParcelConfirmationState>(
+    'fails with NoActiveBatchException when no batch is active',
+    setUp: () {
+      when(() => batches.watchActive()).thenAnswer((_) => Stream.value(null));
+    },
+    build: build,
+    act: (c) => c.save(),
+    skip: 1,
+    expect:
+        () => [
+          isA<ParcelConfirmationState>().having(
+            (s) => s.failure,
+            'failure',
+            isA<NoActiveBatchException>(),
+          ),
+        ],
+    verify: (_) {
+      verifyNever(() => parcels.create(any(), batchId: any(named: 'batchId')));
+    },
+  );
+
+  blocTest<ParcelConfirmationCubit, ParcelConfirmationState>(
+    'validation errors block saving',
+    build: build,
+    act: (c) {
+      c.changed(
+        const ParcelDraft(
+          trackingNumber: 'PT123',
+          recipientName: 'Ana',
+          street: 'Rua',
+          buildingNumber: '1',
+          postalCode: '30001',
+          city: 'Coimbra',
+        ),
+      );
+      return c.save();
+    },
+    expect:
+        () => [
+          isA<ParcelConfirmationState>().having(
+            (s) => s.showErrors,
+            'showErrors',
+            isFalse,
+          ),
+          isA<ParcelConfirmationState>()
+              .having((s) => s.showErrors, 'showErrors', isTrue)
+              .having((s) => s.status, 'status', ConfirmationStatus.editing)
+              .having((s) => s.validation.errors.keys, 'errors', [
+                ParcelField.postalCode,
+              ]),
+        ],
+    verify: (_) {
+      verifyNever(() => parcels.create(any(), batchId: any(named: 'batchId')));
+    },
+  );
+
+  blocTest<ParcelConfirmationCubit, ParcelConfirmationState>(
+    'edit mode updates the existing parcel',
+    setUp: () {
+      when(
+        () => parcels.updateDetails(any(), any()),
+      ).thenAnswer((_) async => saved);
+    },
+    build: () => ParcelConfirmationCubit.edit(parcel: saved, parcels: parcels),
+    act: (c) => c.save(),
+    skip: 1,
+    expect:
+        () => [
+          isA<ParcelConfirmationState>().having(
+            (s) => s.status,
+            'status',
+            ConfirmationStatus.saved,
+          ),
+        ],
+    verify: (_) {
+      verify(() => parcels.updateDetails('p1', saved.toDraft())).called(1);
+    },
+  );
+}
+
+extension on ParcelDraft {
+  ParcelDraft copyWithReview(bool review) => ParcelDraft(
+    trackingNumber: trackingNumber,
+    barcodeFormat: barcodeFormat,
+    recipientName: recipientName,
+    street: street,
+    buildingNumber: buildingNumber,
+    postalCode: postalCode,
+    city: city,
+    floor: floor,
+    apartment: apartment,
+    entrance: entrance,
+    requiresReview: review,
+  );
+}
