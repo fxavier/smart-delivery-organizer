@@ -95,22 +95,25 @@ Test counts are not tracked here; run `flutter test`.
       streets without a listed street type (`Bairro`, `Lugar`, …) are not
       found. See [SCANNING_WORKFLOW §4.7](SCANNING_WORKFLOW.md#47-known-limits).
 - [ ] **iOS build.** `flutter build ios --no-codesign` has not been verified.
-      Signing (team, bundle id, provisioning) is not set up. The Podfile
-      targets iOS 15.5 (ML Kit minimum), but `IPHONEOS_DEPLOYMENT_TARGET` in
-      the Xcode project and `MinimumOSVersion` in `AppFrameworkInfo.plist`
-      are still 12.0. Align them to 15.5.
+      Signing (team, bundle id, provisioning) is not set up. The Podfile,
+      `IPHONEOS_DEPLOYMENT_TARGET` and `MinimumOSVersion` all target iOS 15.5
+      (ML Kit minimum), and `pod install` succeeds. The local build stops
+      because Xcode 16.4 lacks the iOS 18.5 platform (environment blocker).
 - [ ] **Android release signing.** The release build uses debug keys. The
       application id is the template default
-      (`com.smartdelivery.smart_delivery_organizer`), and the app label is
-      `smart_delivery_organizer`.
+      (`com.smartdelivery.smart_delivery_organizer`). The app label is
+      "Smart Delivery". R8 keep-warnings for the unused non-Latin ML Kit
+      recognisers are in `android/app/proguard-rules.pro`; the release APK
+      builds.
 - [ ] **Database encryption** (SQLCipher via `sqlcipher_flutter_libs`).
       Deliberately deferred for the pilot. See [PRIVACY](PRIVACY.md#6-storage-security-and-encryption-decision).
-- [ ] **Backups.** Decide on `android:allowBackup` / `dataExtractionRules` and
-      on excluding the database from iOS backups.
-- [ ] **ML Kit network permission.** `INTERNET` is merged in from ML Kit's
-      data-transport dependency. Decide whether to remove it from the
-      release manifest. Also consider removing the unused `RECORD_AUDIO`
-      permission added by the camera plugin.
+- [x] **Android backups** disabled (`allowBackup`, `fullBackupContent`,
+      `dataExtractionRules`).
+- [ ] **iOS backups.** Exclude the database from iCloud/device backups.
+- [x] **Network and unused permissions** removed from the release manifest
+      (`INTERNET`, `ACCESS_NETWORK_STATE`, `RECORD_AUDIO`, storage).
+- [ ] **Offline device check.** Confirm OCR and barcode scanning on a device
+      with no network (models are bundled).
 - [ ] **Schema migration snapshot.** Run `dart run drift_dev make-migrations`
       and add migration tests before the first schema change after release.
       v1 was changed in place during development: wipe dev installs from

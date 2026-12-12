@@ -70,7 +70,7 @@ device identifiers.
 - There is no delete action for a single parcel. One recipient's data can be
   removed only by deleting the whole batch, or overwritten by editing the
   parcel.
-- Uninstalling the app removes its database and files (but see backups,
+- Uninstalling the app removes its database and files (but see iOS backups,
   §6).
 - SQLite can leave deleted data in free pages until they are reused. The
   database does not run `VACUUM` or `secure_delete`.
@@ -80,22 +80,22 @@ device identifiers.
 The app's own code has no network calls. `di.dart` registers only local
 services. However:
 
-- The release `AndroidManifest.xml` declares only `CAMERA`, but the **merged
-  manifest** of a debug build also contains `INTERNET` and
-  `ACCESS_NETWORK_STATE`. They come from
-  `com.google.android.datatransport:transport-backend-cct`, a dependency of
-  the ML Kit libraries. The debug and profile manifests add `INTERNET`
-  themselves for Flutter tooling.
+- The main `AndroidManifest.xml` requests `CAMERA` and removes (with
+  `tools:node="remove"`) the permissions that libraries would otherwise merge
+  in: `INTERNET` and `ACCESS_NETWORK_STATE` (from ML Kit's
+  `com.google.android.datatransport:transport-backend-cct`), `RECORD_AUDIO`
+  and the external-storage permissions (from the `camera` plugin). The merged
+  release manifest requests only `CAMERA`. The debug and profile manifests
+  still add `INTERNET` for Flutter tooling.
 - As we understand Google's ML Kit documentation, the APIs may contact Google
   servers and send usage and performance metrics, but not the images or the
   recognised text. This was not verified for this project. The reviewer
-  should confirm it against Google's current ML Kit data disclosure. If metrics must be blocked, remove the `INTERNET` permission
-  from the release manifest (`tools:node="remove"`), then re-test OCR and
-  barcode scanning. This has not been done.
-- The `camera` plugin's Android manifest adds `RECORD_AUDIO`, and
-  `WRITE_EXTERNAL_STORAGE` (max SDK 28). The app never records audio
-  (`enableAudio: false`) and never requests that permission at runtime. The
-  permission can be removed from the release manifest the same way.
+  should confirm it against Google's current ML Kit data disclosure. Without
+  `INTERNET` on Android such metrics cannot be sent. The ML Kit models are
+  bundled in the APK, so OCR and barcode scanning should work without the
+  network, but this **has not been tested on a device yet**. iOS has no
+  network permission to remove.
+- The app never records audio (`enableAudio: false`).
 
 ## 6. Storage security and encryption decision
 
@@ -112,12 +112,13 @@ services. However:
   Keep the key in the platform keystore/keychain. Pilot devices should
   require a screen lock.
 
-**Backups (open item).** The Android manifest does not set
-`android:allowBackup`, so Android Auto Backup is enabled by default. On iOS,
+**Backups.** Android: the manifest sets `android:allowBackup="false"` and
+`android:fullBackupContent="false"`, and `dataExtractionRules`
+(`res/xml/data_extraction_rules.xml`) excludes every domain from both cloud
+backup and device-to-device transfer (Android 12+). **iOS (open item):**
 files in the documents directory are included in iCloud/device backups by
-default. Both defaults can copy the database off the phone. Before the pilot,
-decide whether to set `android:allowBackup="false"` (or
-`dataExtractionRules`) and exclude the database from iOS backups.
+default, so the database can leave the phone. Before the pilot, exclude it
+(`NSURLIsExcludedFromBackupKey`) or move it to a non-backed-up location.
 
 ## 7. What the courier is told
 
@@ -147,5 +148,6 @@ controller (the delivery company or the courier's employer) still needs:
 - a process for **data-subject requests** (access, rectification, erasure),
   noting that data exists only on individual phones and can be deleted only
   per batch;
-- decisions on **encryption**, **backups** and **ML Kit telemetry** (§5–§6);
+- decisions on **encryption** and **iOS backups**, and a device check of
+  ML Kit without network (§5–§6);
 - device policy: screen lock, OS updates, what happens to a lost phone.

@@ -156,11 +156,13 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
     );
   }
 
-  /// Floor as typed ('R/C', '2 Esq') → canonical form (see floor.dart), so
-  /// grouping orders it correctly. A typed apartment wins over one found in
-  /// the floor text.
   static const _normalizer = AddressNormalizer();
 
+  /// Floor as typed ('R/C', '2 Esq') → canonical form (see floor.dart), so
+  /// grouping orders it correctly. An apartment found in the floor text is
+  /// kept beside a typed one, never dropped.
+  // ponytail: raw-token check, so 'ESQUERDO' + 'ESQ' saves both; map side
+  // words first if couriers complain.
   static ParcelDraft _withCanonicalFloor(ParcelDraft d) {
     final info = const FloorExtractor().canonicalise(d.floor ?? '');
     final typed = _normalizer.text(d.apartment ?? '');

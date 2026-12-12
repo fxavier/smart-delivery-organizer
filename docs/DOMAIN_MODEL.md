@@ -24,7 +24,7 @@ One physical package.
 | `barcodeFormat` | Decoder format name (`code128`, …); null for manual entry |
 | `recipientName`, `street`, `buildingNumber`, `postalCode`, `city` | Required. Display form, as confirmed by the courier |
 | `floor` | Canonical floor (below); null = *Piso desconhecido* |
-| `apartment` | Door on the floor: `ESQ`, `DTO`, `FRENTE`, `TRAS`, or a literal id (`A`, `3B`) |
+| `apartment` | Door on the floor: `ESQ`, `DTO`, `FRENTE`, `TRAS`, a literal id (`A`, `3B`), or both when the courier typed one and the floor text held another (`B ESQ`) |
 | `entrance` | E.g. `Entrada A`, `Bloco B` |
 | `status` | `ParcelStatus` (below) |
 | `scannedAt` | Time the parcel was saved |
@@ -105,7 +105,7 @@ Canonical values are uppercase with no diacritics:
 | `LOJA` | shop level | `Loja` | 1 |
 | `SOBRELOJA` | mezzanine | `Sobreloja` | 2 |
 | `1`, `2`, … | numbered floors | `1.º Andar`, … | n × 10 |
-| other text | unrecognised, kept uppercased | the text itself | after all recognised floors |
+| other text | unrecognised, kept normalised (uppercase, no diacritics) | the text itself | after all recognised floors |
 | null | unknown | `Piso desconhecido` | last |
 
 Apartments are free text and are displayed as stored. Parcels on the same
