@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_delivery_organizer/features/deliveries/domain/grouping/delivery_grouping_service.dart';
 import 'package:smart_delivery_organizer/features/parcels/domain/parcel.dart';
@@ -230,4 +232,118 @@ void main() {
       expect(ids(floor.parcels), ['y', 'w', 'x', 'z']);
     });
   });
+
+  group('building order', () {
+    test('by normalised street, then numeric building number with suffix, '
+        'then postal code', () {
+      final groups = service.group([
+        parcel(
+          'p1',
+          buildingId: 'sofia-102',
+          street: 'R. Sofia',
+          number: '102',
+        ),
+        parcel('p2', buildingId: 'sofia-100A', number: '100A'),
+        parcel('p3', buildingId: 'sofia-100-124', postal: '3000-124'),
+        parcel('p4', buildingId: 'sofia-100'),
+        parcel('p5', buildingId: 'sofia-20', number: '20'),
+        parcel(
+          'p6',
+          buildingId: 'av-5',
+          street: 'Avenida Fernão de Magalhães',
+          number: '5',
+        ),
+        parcel('p7', buildingId: 'sofia-9', street: 'rua sofia', number: '9'),
+      ]);
+
+      expect(groups.map((g) => g.key), [
+        'av-5',
+        'sofia-9',
+        'sofia-20',
+        'sofia-100',
+        'sofia-100-124',
+        'sofia-100A',
+        'sofia-102',
+      ]);
+    });
+
+    test('unmatched parcels are placed by address like any building', () {
+      final groups = service.group([
+        parcel('z', buildingId: null, street: 'Rua Zeca Afonso', number: '1'),
+        parcel('m', buildingId: 'sofia-100'),
+        parcel(
+          'a',
+          buildingId: null,
+          street: 'Avenida Sá da Bandeira',
+          number: 's/n',
+        ),
+      ]);
+
+      expect(groups.map((g) => g.key), ['parcel:a', 'sofia-100', 'parcel:z']);
+    });
+
+    test('output is identical whatever the input order', () {
+      final input = _batch(60);
+      final expected = service.group(input);
+      final rnd = Random(42);
+      for (var i = 0; i < 5; i++) {
+        expect(service.group([...input]..shuffle(rnd)), expected);
+      }
+    });
+  });
+
+  test('requiresReview parcels stay identifiable on their building', () {
+    final groups = service.group([
+      parcel('ok', buildingId: 'a', street: 'Rua A'),
+      parcel('rev', buildingId: 'b', street: 'Rua B', requiresReview: true),
+    ]);
+
+    expect(groups.map((g) => g.hasReview), [false, true]);
+    expect(groups.last.floors.single.parcels.single.requiresReview, isTrue);
+  });
+
+  test('600 parcels: every parcel grouped once, correctly, quickly', () {
+    final input = _batch(600)..shuffle(Random(7));
+    final sw = Stopwatch()..start();
+    final groups = service.group(input);
+    sw.stop();
+
+    final out = [
+      for (final b in groups)
+        for (final f in b.floors) ...f.parcels,
+    ];
+    expect(ids(out)..sort(), ids(input)..sort());
+    for (final b in groups) {
+      for (final f in b.floors) {
+        expect(f.parcels.every((p) => p.floor == f.floor), isTrue);
+        expect(
+          f.parcels.every((p) => (p.buildingId ?? 'parcel:${p.id}') == b.key),
+          isTrue,
+        );
+      }
+    }
+    // 45 matched buildings (b0, b10… are only ever unmatched) + 60 unmatched.
+    expect(groups, hasLength(105));
+    expect(sw.elapsedMilliseconds, lessThan(200));
+  });
+}
+
+/// Deterministic synthetic batch: 50 buildings, mixed floors/apartments,
+/// every 10th parcel unmatched.
+List<Parcel> _batch(int n) {
+  const floors = [null, 'RC', '1', '2', '3', 'CAVE', 'LOJA'];
+  const apts = [null, 'ESQ', 'DTO', '2', '10', 'A'];
+  return [
+    for (var i = 0; i < n; i++)
+      parcel(
+        'p$i',
+        buildingId: i % 10 == 0 ? null : 'b${i % 50}',
+        street: 'Rua ${String.fromCharCode(65 + i % 26)}',
+        number: '${i % 50}',
+        floor: floors[i % floors.length],
+        apartment: apts[i % apts.length],
+        name: 'Nome ${i % 13}',
+        scannedAt: DateTime(2026, 12, 12, 9).add(Duration(seconds: i % 17)),
+      ),
+  ];
 }

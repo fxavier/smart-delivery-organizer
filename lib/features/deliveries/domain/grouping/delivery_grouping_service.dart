@@ -14,10 +14,13 @@ class DeliveryGroupingService {
     for (final p in parcels) {
       byKey.putIfAbsent(_buildingKey(p), () => []).add(p);
     }
-    return [
+    final buildings = [
       for (final MapEntry(:key, :value) in byKey.entries)
         _building(key, value..sort(_compareParcels)),
     ];
+    // Sort keys computed once per building, not per comparison.
+    final order = {for (final b in buildings) b.key: _addressOrder(b)};
+    return buildings..sort((a, b) => order[a.key]!.compareTo(order[b.key]!));
   }
 
   /// buildingId is trusted as-is (manual reassignment must win); parcels
@@ -32,6 +35,21 @@ class DeliveryGroupingService {
         addressLabel: _addressLabel(sorted.first),
         floors: _floors(sorted),
       );
+
+  static _AddressOrder _addressOrder(BuildingGroup b) {
+    final p = b.floors.first.parcels.first;
+    final number = _n.buildingNumber(p.buildingNumber);
+    final m = number == null ? null : RegExp(r'^(\d*)(.*)$').firstMatch(number);
+    return _AddressOrder([
+      _n.street(p.street),
+      int.tryParse(m?[1] ?? '') ?? (1 << 30), // no number (s/n) → last
+      m?[2] ?? '',
+      _n.postalCode(p.postalCode) ?? _n.text(p.postalCode),
+      _n.city(p.city),
+      _n.entrance(p.entrance) ?? '',
+      b.key, // final tie-break keeps the order total
+    ]);
+  }
 
   static String _addressLabel(Parcel p) {
     final entrance = p.entrance?.trim() ?? '';
@@ -99,5 +117,21 @@ class DeliveryGroupingService {
     }
     final c = ca.length.compareTo(cb.length);
     return c != 0 ? c : a.compareTo(b);
+  }
+}
+
+/// Lexicographic tuple of Strings/ints.
+class _AddressOrder implements Comparable<_AddressOrder> {
+  const _AddressOrder(this.parts);
+
+  final List<Comparable<Object>> parts;
+
+  @override
+  int compareTo(_AddressOrder other) {
+    for (var i = 0; i < parts.length; i++) {
+      final c = parts[i].compareTo(other.parts[i]);
+      if (c != 0) return c;
+    }
+    return 0;
   }
 }
