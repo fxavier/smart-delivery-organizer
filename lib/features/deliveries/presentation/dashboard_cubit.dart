@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -8,6 +6,7 @@ import '../../parcels/domain/parcel.dart';
 import '../../parcels/domain/parcel_repository.dart';
 import '../domain/delivery_batch.dart';
 import '../domain/delivery_batch_repository.dart';
+import 'active_batch_parcels.dart';
 
 /// Totals for the active batch.
 class DashboardSummary extends Equatable {
@@ -87,47 +86,40 @@ class DashboardFailure extends DashboardState {
   List<Object?> get props => [message];
 }
 
-/// Follows the active batch and its parcels; one subscription per source.
+/// Follows the active batch and its parcels.
 class DashboardCubit extends Cubit<DashboardState> {
   DashboardCubit({
     required DeliveryBatchRepository batches,
     required ParcelRepository parcels,
-  }) : _parcels = parcels,
-       super(const DashboardLoading()) {
-    _batchSub = batches.watchActive().listen(_onBatch, onError: _onError);
-  }
-
-  final ParcelRepository _parcels;
-  late final StreamSubscription<DeliveryBatch?> _batchSub;
-  StreamSubscription<List<Parcel>>? _parcelSub;
-
-  void _onBatch(DeliveryBatch? batch) {
-    unawaited(_parcelSub?.cancel());
-    _parcelSub = null;
-    if (batch == null) {
-      emit(const DashboardNoBatch());
-      return;
-    }
-    _parcelSub = _parcels
-        .watchByBatch(batch.id)
-        .listen(
-          (list) => emit(
-            DashboardReady(batch: batch, summary: DashboardSummary.of(list)),
+  }) : super(const DashboardLoading()) {
+    _source = ActiveBatchParcels(
+      batches: batches,
+      parcels: parcels,
+      onData:
+          (batch, list) => emit(
+            batch == null
+                ? const DashboardNoBatch()
+                : DashboardReady(
+                  batch: batch,
+                  summary: DashboardSummary.of(list),
+                ),
           ),
-          onError: _onError,
-        );
+      onError:
+          (error) => emit(
+            DashboardFailure(
+              error is AppException
+                  ? error.message
+                  : const DatabaseException().message,
+            ),
+          ),
+    );
   }
 
-  void _onError(Object error) => emit(
-    DashboardFailure(
-      error is AppException ? error.message : const DatabaseException().message,
-    ),
-  );
+  late final ActiveBatchParcels _source;
 
   @override
   Future<void> close() async {
-    await _batchSub.cancel();
-    await _parcelSub?.cancel();
+    await _source.cancel();
     return super.close();
   }
 }
