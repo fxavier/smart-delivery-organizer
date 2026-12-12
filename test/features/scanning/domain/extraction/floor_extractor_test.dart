@@ -83,4 +83,29 @@ void main() {
       expect(x('Lisboa').isEmpty, isTrue);
     });
   });
+
+  group('canonicalise (courier-typed floor)', () {
+    FloorInfo c(String s) => f.canonicalise(s);
+
+    test('label spellings canonicalise as in extraction', () {
+      expect(c('R/C'), const FloorInfo(floor: 'RC'));
+      expect(c('1º'), const FloorInfo(floor: '1'));
+      expect(c('Cave'), const FloorInfo(floor: 'CAVE'));
+      expect(c('2 Esq'), const FloorInfo(floor: '2', apartment: 'ESQ'));
+      expect(c('Esq'), const FloorInfo(apartment: 'ESQ'));
+    });
+
+    test('a bare typed number is a floor; negative is a cave', () {
+      expect(c(' 3 '), const FloorInfo(floor: '3'));
+      expect(c('03'), const FloorInfo(floor: '3'));
+      expect(c('0'), const FloorInfo(floor: 'RC'));
+      expect(c('-1'), const FloorInfo(floor: 'CAVE'));
+      expect(c('-2'), const FloorInfo(floor: 'CAVE2'));
+    });
+
+    test('unrecognised text is kept uppercased; blank is unknown', () {
+      expect(c('Mezanino'), const FloorInfo(floor: 'MEZANINO'));
+      expect(c('   '), const FloorInfo());
+    });
+  });
 }

@@ -59,6 +59,25 @@ class FloorExtractor {
     r'\b\d{1,2}\s+(?:ORD\s+|ANDAR\s+)([A-Z])\b',
   );
 
+  /// Canonical floor/apartment for one courier-typed value ('R/C', '1º',
+  /// 'Cave', '2 Esq'). Unlike [extract], a bare number is a floor ('3' → '3',
+  /// '0' → 'RC', '-1' → 'CAVE'); unrecognised text is kept uppercased, as
+  /// floor.dart prescribes; blank → unknown.
+  FloorInfo canonicalise(String input) {
+    final t = input.trim();
+    if (t.isEmpty) return const FloorInfo();
+    final bare = RegExp(r'^(-?)\s*(\d{1,2})$').firstMatch(t);
+    if (bare != null) {
+      final n = int.parse(bare[2]!);
+      if (bare[1]!.isNotEmpty && n > 0) {
+        return FloorInfo(floor: n == 1 ? 'CAVE' : 'CAVE$n');
+      }
+      return FloorInfo(floor: n == 0 ? 'RC' : '$n');
+    }
+    final info = extract(t);
+    return info.isEmpty ? FloorInfo(floor: t.toUpperCase()) : info;
+  }
+
   /// Whether [word] is an apartment side ('Esq', 'Dto.', 'Frente', 'Trás').
   bool isSideWord(String word) => _sides.containsKey(_n.text(word));
 
