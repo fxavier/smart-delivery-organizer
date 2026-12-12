@@ -327,6 +327,38 @@ void main() {
     );
   });
 
+  group('scanner released on failure', () {
+    blocTest<ScannerCubit, ScannerState>(
+      'a failed lookup stops the barcode camera',
+      setUp: () {
+        when(
+          () => parcels.findByTrackingNumber(_tracking),
+        ).thenThrow(const DatabaseException());
+      },
+      build: build,
+      act: (_) => detect(),
+      expect:
+          () => [const ScannerFailure(DatabaseException(), recoverable: true)],
+      verify: (_) => verify(() => barcodeCamera.stop()).called(1),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'app paused in a failure releases the barcode camera',
+      setUp: () {
+        when(
+          () => barcodeCamera.start(),
+        ).thenThrow(const CameraUnavailableException());
+      },
+      build: build,
+      act: (cubit) async {
+        await cubit.start();
+        await cubit.onAppPaused();
+      },
+      skip: 1,
+      verify: (_) => verify(() => barcodeCamera.stop()).called(1),
+    );
+  });
+
   group('scanned value validation', () {
     const address = 'RUA DO OURO 12, 1100-060 LISBOA';
 

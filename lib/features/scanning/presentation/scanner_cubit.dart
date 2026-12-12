@@ -173,6 +173,8 @@ class ScannerCubit extends Cubit<ScannerState> {
           e is AppException ? e : DatabaseException('${e.runtimeType}'),
           read: null,
         );
+        // No live scanning behind a failure; retry restarts it.
+        await _camera(_stopBarcodeCamera);
       }
       return;
     } finally {
@@ -307,7 +309,7 @@ class ScannerCubit extends Cubit<ScannerState> {
   /// sees the state change and releases the label camera when it returns.
   Future<void> onAppPaused() async {
     switch (state) {
-      case ScannerScanning():
+      case ScannerScanning() || ScannerFailure():
         await _camera(_stopBarcodeCamera);
       case ScannerOpeningLabelCamera(:final read):
         emit(ScannerBarcodeDetected(read, isDuplicate: false));
