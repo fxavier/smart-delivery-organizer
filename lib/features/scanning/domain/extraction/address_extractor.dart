@@ -58,7 +58,7 @@ class AddressExtractor {
   // Optional 'n.º' marker, then a number, range or number+letter.
   static final _door = RegExp(
     r'(?<=^|[\s,])(?:n\.?\s*[º°o]\.?\s*|nr\.?\s*|n\.\s*|lote\s+|lt\.\s*)?'
-    r'(\d{1,5}(?:\s*-\s*\d{1,5})?(?:[A-Za-z]|\s[A-Za-z](?=$|[\s,;]))?)'
+    r'(\d{1,5}(?:\s*-\s*\d{1,5})?(?:[A-Za-z]|\s[A-Za-z](?=$|[\s,;])(?![\s,;]*\d+(?![\dº°ª])))?)'
     r'(?=$|[\s,;])',
     caseSensitive: false,
   );
@@ -186,8 +186,15 @@ class AddressExtractor {
         remainder.split(RegExp(r'[\s,;]+')).where((t) => t.isNotEmpty).toList();
     if (tokens.isEmpty) return false;
     if (_floors.isSideWord(tokens.first)) return true;
-    if (_floors.extract(remainder).floor != null) return false;
-    return tokens.any((t) => RegExp(r'^(?:\d+|[A-Za-z])$').hasMatch(t));
+    final floor = _floors.extract(remainder);
+    final strayLetter = tokens.any(
+      (t) =>
+          RegExp(r'^[A-Za-z]$').hasMatch(t) &&
+          t.toUpperCase() != floor.apartment,
+    );
+    if (strayLetter) return true;
+    if (floor.floor != null) return false;
+    return tokens.any((t) => RegExp(r'^\d+$').hasMatch(t));
   }
 
   static String _clean(String s) => s

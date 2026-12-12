@@ -60,9 +60,22 @@ void main() {
       expect(a.parse('Rua Teste 5 Esquerdo')?.ambiguousNumber, isTrue);
     });
 
+    test('a letter between two numbers is not a door suffix', () {
+      for (final line in ['Rua Teste 10 e 12', 'Rua Teste 10 a 14']) {
+        final r = a.parse(line);
+        expect(
+          (r?.buildingNumber, r?.ambiguousNumber),
+          ('10', true),
+          reason: line,
+        );
+      }
+    });
+
     test('unexplained numbers or letters after the door are flagged', () {
       expect(a.parse('Rua Teste 10 3 A')?.ambiguousNumber, isTrue);
       expect(a.parse('Rua Teste 10, 2')?.ambiguousNumber, isTrue);
+      expect(a.parse('Rua Teste 100 A 2 Dto')?.ambiguousNumber, isTrue);
+      expect(a.parse('Rua Teste 100 3º B')?.ambiguousNumber, isFalse);
     });
 
     test('recognised floor text after the door is not ambiguous', () {
