@@ -118,4 +118,116 @@ void main() {
       );
     });
   });
+
+  group('floors', () {
+    test('Rua da Sofia 100: R/C (2), 1.º Andar (2), 2.º Andar (1), '
+        'Piso desconhecido (1)', () {
+      final groups = service.group([
+        parcel('u1'),
+        parcel('f2', floor: '2', apartment: 'ESQ'),
+        parcel('f1a', floor: '1', apartment: 'DTO'),
+        parcel('rc1', floor: 'RC', apartment: 'ESQ'),
+        parcel('f1b', floor: '1', apartment: 'ESQ'),
+        parcel('rc2', floor: 'RC', apartment: 'DTO'),
+      ]);
+
+      final floors = groups.single.floors;
+      expect(floors.map((f) => f.label), [
+        'R/C',
+        '1.º Andar',
+        '2.º Andar',
+        'Piso desconhecido',
+      ]);
+      expect(floors.map((f) => f.parcels.length), [2, 2, 1, 1]);
+      expect(floors.last.floor, isNull);
+      expect(groups.single.parcelCount, 6);
+    });
+
+    test('ordered by floorRank: caves, R/C, loja, sobreloja, numbered, '
+        'unrecognised, unknown', () {
+      final floors =
+          service
+              .group([
+                for (final f in [
+                  '10',
+                  null,
+                  'MEZZ',
+                  '2',
+                  'SOBRELOJA',
+                  'LOJA',
+                  'RC',
+                  'CAVE',
+                  'CAVE2',
+                ])
+                  parcel('p$f', floor: f),
+              ])
+              .single
+              .floors;
+
+      expect(floors.map((f) => f.floor), [
+        'CAVE2',
+        'CAVE',
+        'RC',
+        'LOJA',
+        'SOBRELOJA',
+        '2',
+        '10',
+        'MEZZ',
+        null,
+      ]);
+    });
+
+    test('same floor, different apartments → one floor group', () {
+      final floors =
+          service
+              .group([
+                parcel('a', floor: '3', apartment: 'ESQ'),
+                parcel('b', floor: '3', apartment: 'DTO'),
+                parcel('c', floor: '3', apartment: 'FRENTE'),
+              ])
+              .single
+              .floors;
+
+      expect(floors, hasLength(1));
+      expect(floors.single.parcels, hasLength(3));
+    });
+  });
+
+  group('parcels within a floor', () {
+    test('by apartment in natural order, missing apartment last', () {
+      final floor =
+          service
+              .group([
+                parcel('none', floor: '1'),
+                parcel('10', floor: '1', apartment: '10'),
+                parcel('b', floor: '1', apartment: 'B'),
+                parcel('2', floor: '1', apartment: '2'),
+                parcel('a', floor: '1', apartment: 'a'),
+              ])
+              .single
+              .floors
+              .single;
+
+      expect(ids(floor.parcels), ['2', '10', 'a', 'b', 'none']);
+    });
+
+    test('then recipient name ignoring case and diacritics, '
+        'then scannedAt, then id', () {
+      final t0 = DateTime(2026, 12, 12, 9);
+      final t1 = t0.add(const Duration(minutes: 1));
+      final floor =
+          service
+              .group([
+                parcel('z', floor: '1', name: 'bruno'),
+                parcel('y', floor: '1', name: 'Álvaro', scannedAt: t0),
+                parcel('x', floor: '1', name: 'alvaro', scannedAt: t1),
+                parcel('w', floor: '1', name: 'ALVARO', scannedAt: t1),
+              ])
+              .single
+              .floors
+              .single;
+
+      expect(ids(floor.parcels), ['y', 'w', 'x', 'z']);
+    });
+  });
 }
