@@ -142,6 +142,37 @@ void main() {
       expect(await batches.watchActive().first, b);
     });
 
+    test(
+      'promotes the newest remaining batch when the active one goes',
+      () async {
+        final active = await batches.create(name: 'A', deliveryDate: day);
+        await batches.create(name: 'B', deliveryDate: day);
+        final newest = await batches.create(name: 'C', deliveryDate: day);
+
+        await batches.delete(active.id);
+
+        expect(await batches.watchActive().first, newest);
+      },
+    );
+
+    test(
+      'a dangling active id does not block activating a new batch',
+      () async {
+        await db
+            .into(db.appSettings)
+            .insert(
+              AppSettingsCompanion.insert(
+                key: AppSettings.activeBatchKey,
+                value: 'ghost',
+              ),
+            );
+
+        final created = await batches.create(name: 'Novo', deliveryDate: day);
+
+        expect(await batches.watchActive().first, created);
+      },
+    );
+
     test('keeps the active batch when another one is deleted', () async {
       final a = await batches.create(name: 'A', deliveryDate: day);
       final b = await batches.create(name: 'B', deliveryDate: day);

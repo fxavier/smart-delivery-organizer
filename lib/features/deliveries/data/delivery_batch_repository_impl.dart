@@ -23,11 +23,7 @@ class DeliveryBatchRepositoryImpl implements DeliveryBatchRepository {
 
   @override
   Stream<List<DeliveryBatch>> watchAll() {
-    final t = _db.deliveryBatches;
-    final query = _db.select(t)..orderBy([
-      (b) => OrderingTerm.desc(b.createdAt),
-      (b) => OrderingTerm.desc(b.rowId),
-    ]);
+    final query = _newestFirst();
     return guardDbStream(
       query.watch().map((rows) => rows.map(_toDomain).toList()),
     );
@@ -92,9 +88,7 @@ class DeliveryBatchRepositoryImpl implements DeliveryBatchRepository {
             ..where(p.buildingId.isNotNull());
       await (_db.delete(_db.buildings)
         ..where((b) => b.id.isNotInQuery(referenced))).go();
-      await (_db.delete(
-        _db.appSettings,
-      )..where((s) => s.key.equals(_activeKey) & s.value.equals(batchId))).go();
+      if (await _activeId() == null) await _promoteNewest();
     }),
   );
 
@@ -102,12 +96,34 @@ class DeliveryBatchRepositoryImpl implements DeliveryBatchRepository {
     String id,
   ) => _db.select(_db.deliveryBatches)..where((b) => b.id.equals(id));
 
+  /// The active batch id, or null when unset or pointing at a batch that
+  /// no longer exists (a dangling id never counts as active).
   Future<String?> _activeId() async {
+    final s = _db.appSettings;
+    final b = _db.deliveryBatches;
     final row =
-        await (_db.select(_db.appSettings)
-          ..where((s) => s.key.equals(_activeKey))).getSingleOrNull();
-    return row?.value;
+        await (_db.selectOnly(s)
+              ..addColumns([b.id])
+              ..join([innerJoin(b, b.id.equalsExp(s.value), useColumns: false)])
+              ..where(s.key.equals(_activeKey)))
+            .getSingleOrNull();
+    return row?.read(b.id);
   }
+
+  /// Makes the most recently created batch active, or clears the setting
+  /// when no batch is left.
+  Future<void> _promoteNewest() async {
+    final newest = await (_newestFirst()..limit(1)).getSingleOrNull();
+    if (newest != null) return _writeActive(newest.id);
+    await (_db.delete(_db.appSettings)
+      ..where((s) => s.key.equals(_activeKey))).go();
+  }
+
+  SimpleSelectStatement<$DeliveryBatchesTable, DeliveryBatchRow>
+  _newestFirst() => _db.select(_db.deliveryBatches)..orderBy([
+    (b) => OrderingTerm.desc(b.createdAt),
+    (b) => OrderingTerm.desc(b.rowId),
+  ]);
 
   Future<void> _writeActive(String id) => _db
       .into(_db.appSettings)
