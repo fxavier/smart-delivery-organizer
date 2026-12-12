@@ -68,6 +68,9 @@ class ScannerCubit extends Cubit<ScannerState> {
 
   bool _barcodeFailureLogged = false;
 
+  /// Hashes of rejected (non-tracking) values already logged this session.
+  final Set<int> _rejectedHashes = {};
+
   /// Set when [close] starts, so in-flight operations stand down.
   bool _closing = false;
 
@@ -126,10 +129,13 @@ class ScannerCubit extends Cubit<ScannerState> {
     final tracking = parseTrackingNumber(barcode.value);
     if (tracking == null) {
       emit(const ScannerScanning(invalidBarcodeRead: true));
-      await _log(
-        ScanStatus.barcodeFailed,
-        errorMessage: 'not_a_tracking_number',
-      );
+      // Logged once per distinct value. Only a hash is kept, never the text.
+      if (_rejectedHashes.add(barcode.value.hashCode)) {
+        await _log(
+          ScanStatus.barcodeFailed,
+          errorMessage: 'not_a_tracking_number',
+        );
+      }
       return;
     }
     if (!_seen.add(tracking)) return;

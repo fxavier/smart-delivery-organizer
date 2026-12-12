@@ -382,6 +382,22 @@ void main() {
       },
     );
 
+    test('an invalid value is logged once per distinct value', () async {
+      final cubit = build();
+      await detect(const DetectedBarcode(address, 'code128'));
+      await detect(const DetectedBarcode(address, 'code128'));
+      await detect(const DetectedBarcode('12-34', 'code128'));
+
+      verify(
+        () => scanLogs.add(
+          trackingNumber: null,
+          status: ScanStatus.barcodeFailed,
+          errorMessage: 'not_a_tracking_number',
+        ),
+      ).called(2);
+      await cubit.close();
+    });
+
     blocTest<ScannerCubit, ScannerState>(
       'a valid scanned value is normalised like manual entry',
       build: build,
