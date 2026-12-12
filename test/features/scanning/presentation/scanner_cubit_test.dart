@@ -171,6 +171,30 @@ void main() {
     );
 
     blocTest<ScannerCubit, ScannerState>(
+      'resume during the first start joins it; a denied start leaves no '
+      'camera running',
+      build: build,
+      act: (cubit) async {
+        final starting = Completer<void>();
+        when(() => barcodeCamera.start()).thenAnswer((_) => starting.future);
+        final first = cubit.start();
+        await _settle();
+        final resumed = cubit.onAppResumed();
+        starting.completeError(const CameraPermissionDeniedException());
+        await Future.wait([first, resumed]);
+        await _settle();
+      },
+      expect:
+          () => [
+            const ScannerFailure(
+              CameraPermissionDeniedException(),
+              recoverable: false,
+            ),
+          ],
+      verify: (_) => verify(() => barcodeCamera.start()).called(1),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
       'manual entry is accepted after a camera failure',
       setUp: () {
         when(

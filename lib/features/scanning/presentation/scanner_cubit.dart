@@ -98,15 +98,26 @@ class ScannerCubit extends Cubit<ScannerState> {
 
   Future<void> toggleTorch() => _barcodeCamera.toggleTorch();
 
-  Future<void> _startBarcodeCamera() async {
+  /// The barcode start queued or running, if any; later requests join it.
+  Future<void>? _barcodeStart;
+
+  Future<void> _startBarcodeCamera() =>
+      _barcodeStart ??= _queueBarcodeStart().whenComplete(
+        () => _barcodeStart = null,
+      );
+
+  Future<void> _queueBarcodeStart() async {
     try {
-      await _camera(_barcodeCamera.start);
+      await _camera(() async {
+        // Decided inside the queue: start only if scanning is still wanted.
+        if (_wantsScanner) await _barcodeCamera.start();
+      });
     } on Object catch (e) {
-      if (!_closing && state is ScannerScanning) {
-        _fail(_cameraError(e), read: null);
-      }
+      if (_wantsScanner) _fail(_cameraError(e), read: null);
     }
   }
+
+  bool get _wantsScanner => !_closing && state is ScannerScanning;
 
   Future<void> _onBarcode(DetectedBarcode barcode) async {
     if (state is! ScannerScanning || _lookingUp) return;
