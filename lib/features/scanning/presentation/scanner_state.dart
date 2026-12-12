@@ -10,9 +10,14 @@ sealed class ScannerState extends Equatable {
   List<Object?> get props => [];
 }
 
-/// Barcode camera live, waiting for a code.
+/// Barcode camera live, waiting for a code. [invalidBarcodeRead]: the last
+/// code read was not a tracking number (feedback only; value not kept).
 final class ScannerScanning extends ScannerState {
-  const ScannerScanning();
+  const ScannerScanning({this.invalidBarcodeRead = false});
+  final bool invalidBarcodeRead;
+
+  @override
+  List<Object?> get props => [invalidBarcodeRead];
 }
 
 /// A tracking number was read (or typed). When [isDuplicate] the courier

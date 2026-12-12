@@ -4,8 +4,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../domain/camera/barcode_camera.dart';
 
-/// Linear and common 2D symbologies seen on carrier labels (DPD labels
-/// commonly carry Code 128, but no carrier-specific format is assumed).
+/// Linear symbologies only (DPD labels commonly carry Code 128, but no
+/// carrier-specific format is assumed). 2D codes (QR, Data Matrix, PDF417)
+/// are excluded because they can carry the recipient's address.
 const supportedBarcodeFormats = <BarcodeFormat>[
   BarcodeFormat.code128,
   BarcodeFormat.code39,
@@ -16,9 +17,6 @@ const supportedBarcodeFormats = <BarcodeFormat>[
   BarcodeFormat.itf14,
   BarcodeFormat.upcA,
   BarcodeFormat.upcE,
-  BarcodeFormat.dataMatrix,
-  BarcodeFormat.qrCode,
-  BarcodeFormat.pdf417,
 ];
 
 /// [BarcodeCamera] backed by mobile_scanner. The screen starts/stops it
@@ -85,9 +83,10 @@ class MobileScannerBarcodeCamera implements BarcodeCamera {
   @override
   Future<void> dispose() => controller.dispose();
 
-  /// Live preview; must be in the tree before [start] completes.
-  Widget buildPreview(BuildContext context) =>
-      MobileScanner(controller: controller);
+  /// Live preview; must be in the tree before [start] completes. Detection
+  /// is limited to [scanWindow] (Android/iOS/macOS; not supported on web).
+  Widget buildPreview(BuildContext context, Rect scanWindow) =>
+      MobileScanner(controller: controller, scanWindow: scanWindow);
 }
 
 DetectedBarcode? firstDetectedBarcode(BarcodeCapture capture) {

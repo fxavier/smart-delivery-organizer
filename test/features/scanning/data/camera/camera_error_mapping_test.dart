@@ -54,17 +54,18 @@ void main() {
   });
 
   group('supportedBarcodeFormats', () {
-    test('linear and common 2D formats only, no catch-all', () {
-      expect(supportedBarcodeFormats, isNot(contains(BarcodeFormat.all)));
-      expect(
-        supportedBarcodeFormats,
-        containsAll([
-          BarcodeFormat.code128,
-          BarcodeFormat.qrCode,
-          BarcodeFormat.dataMatrix,
-          BarcodeFormat.pdf417,
-        ]),
-      );
+    test('linear symbologies only — no 2D codes that can carry addresses', () {
+      expect(supportedBarcodeFormats, [
+        BarcodeFormat.code128,
+        BarcodeFormat.code39,
+        BarcodeFormat.code93,
+        BarcodeFormat.codabar,
+        BarcodeFormat.ean13,
+        BarcodeFormat.ean8,
+        BarcodeFormat.itf14,
+        BarcodeFormat.upcA,
+        BarcodeFormat.upcE,
+      ]);
     });
   });
 

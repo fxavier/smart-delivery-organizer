@@ -276,6 +276,49 @@ void main() {
     );
   });
 
+  group('scanned value validation', () {
+    const address = 'RUA DO OURO 12, 1100-060 LISBOA';
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a value that is not a tracking number is rejected, logged without it',
+      build: build,
+      act: (cubit) async {
+        detections.add(const DetectedBarcode(address, 'code128'));
+        await Future<void>.delayed(Duration.zero);
+      },
+      expect: () => [const ScannerScanning(invalidBarcodeRead: true)],
+      verify: (_) {
+        verifyNever(() => parcels.findByTrackingNumber(any()));
+        final logged =
+            verify(
+              () => scanLogs.add(
+                trackingNumber: captureAny(named: 'trackingNumber'),
+                status: ScanStatus.barcodeFailed,
+                errorMessage: captureAny(named: 'errorMessage'),
+              ),
+            ).captured;
+        expect(logged[0], isNull);
+        expect('${logged[1]}', isNot(contains('OURO')));
+      },
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a valid scanned value is normalised like manual entry',
+      build: build,
+      act:
+          (cubit) =>
+              detections.add(const DetectedBarcode('ab123456', 'code39')),
+      expect:
+          () => [
+            const ScannerBarcodeDetected(
+              trackingNumber: 'AB123456',
+              format: 'code39',
+              isDuplicate: false,
+            ),
+          ],
+    );
+  });
+
   group('manual tracking entry', () {
     test('parseTrackingNumber trims, uppercases and accepts 6–40 alnum', () {
       expect(parseTrackingNumber('  ab12cd34 '), 'AB12CD34');

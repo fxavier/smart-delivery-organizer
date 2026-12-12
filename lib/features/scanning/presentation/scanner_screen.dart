@@ -6,6 +6,22 @@ import '../../../core/errors/app_exception.dart';
 import 'scanner_cubit.dart';
 import 'scanner_state.dart';
 
+typedef BarcodePreviewBuilder =
+    Widget Function(BuildContext context, Rect scanWindow);
+
+/// The scan window inside a barcode preview of [size]: a centred band, 80%
+/// of the width, half as tall (at most 80% of the height). Shared by the
+/// overlay and the detector so what the courier sees is what is scanned.
+Rect scanWindowFor(Size size) {
+  final width = size.width * 0.8;
+  final height = (width / 2).clamp(0.0, size.height * 0.8);
+  return Rect.fromCenter(
+    center: size.center(Offset.zero),
+    width: width,
+    height: height,
+  );
+}
+
 /// Scan a parcel: barcode → optional label photo → confirmation form.
 ///
 /// Expects a [ScannerCubit] above it. The camera previews are injected as
@@ -17,8 +33,9 @@ class ScannerScreen extends StatefulWidget {
     required this.labelPreview,
   });
 
-  /// Live barcode camera preview (mobile_scanner).
-  final WidgetBuilder barcodePreview;
+  /// Live barcode camera preview (mobile_scanner). Detection must be
+  /// limited to the given scan window, in the preview's own coordinates.
+  final BarcodePreviewBuilder barcodePreview;
 
   /// Label photo preview (camera package); built only while capturing.
   final WidgetBuilder labelPreview;
@@ -111,9 +128,20 @@ class _ScannerScreenState extends State<ScannerScreen>
   }
 
   Widget _preview(BuildContext context, ScannerState state) => switch (state) {
-    ScannerScanning() || ScannerBarcodeDetected() => Stack(
-      fit: StackFit.expand,
-      children: [widget.barcodePreview(context), const _ScanWindowOverlay()],
+    ScannerScanning() || ScannerBarcodeDetected() => LayoutBuilder(
+      builder: (context, constraints) {
+        final window = scanWindowFor(constraints.biggest);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.barcodePreview(context, window),
+            Positioned.fromRect(
+              rect: window,
+              child: const _ScanWindowOverlay(),
+            ),
+          ],
+        );
+      },
     ),
     ScannerCapturingLabel() => widget.labelPreview(context),
     ScannerProcessingOcr() ||
@@ -149,8 +177,10 @@ class _Panel extends StatelessWidget {
     );
 
     final (String status, List<Widget> actions) = switch (state) {
-      ScannerScanning() => (
-        'Aponte a câmara para o código de barras da etiqueta.',
+      ScannerScanning(:final invalidBarcodeRead) => (
+        invalidBarcodeRead
+            ? 'Código lido não parece um número de seguimento.'
+            : 'Aponte a câmara para o código de barras da etiqueta.',
         [manual],
       ),
       ScannerBarcodeDetected(:final trackingNumber, isDuplicate: true) => (
@@ -237,21 +267,13 @@ class _ScanWindowOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: Center(
-      child: FractionallySizedBox(
-        widthFactor: 0.8,
-        child: AspectRatio(
-          aspectRatio: 2,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: Theme.of(context).colorScheme.primary,
-                width: 3,
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary,
+          width: 3,
         ),
+        borderRadius: BorderRadius.circular(12),
       ),
     ),
   );

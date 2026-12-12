@@ -16,10 +16,12 @@ class _MockScannerCubit extends MockCubit<ScannerState>
 void main() {
   late _MockScannerCubit cubit;
   late List<RouteSettings> pushed;
+  late List<Rect> windows;
 
   setUp(() {
     cubit = _MockScannerCubit();
     pushed = [];
+    windows = [];
     when(() => cubit.start()).thenAnswer((_) async {});
     when(() => cubit.toggleTorch()).thenAnswer((_) async {});
     when(() => cubit.onAppPaused()).thenAnswer((_) async {});
@@ -46,7 +48,13 @@ void main() {
                         : BlocProvider<ScannerCubit>.value(
                           value: cubit,
                           child: ScannerScreen(
-                            barcodePreview: (_) => const Text('fake-barcode'),
+                            barcodePreview: (_, window) {
+                              windows.add(window);
+                              return const SizedBox.expand(
+                                key: Key('fake-barcode-area'),
+                                child: Text('fake-barcode'),
+                              );
+                            },
                             labelPreview: (_) => const Text('fake-label'),
                           ),
                         ),
@@ -87,6 +95,37 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       verify(() => cubit.onAppResumed()).called(1);
     });
+  });
+
+  test('scanWindowFor: centred band, 80% wide, never larger than the area', () {
+    expect(
+      scanWindowFor(const Size(400, 600)),
+      Rect.fromCenter(center: const Offset(200, 300), width: 320, height: 160),
+    );
+    final narrow = scanWindowFor(const Size(400, 100));
+    expect(narrow.height, lessThanOrEqualTo(100));
+    expect(narrow.center, const Offset(200, 50));
+  });
+
+  testWidgets('the barcode preview is limited to the visible scan window', (
+    tester,
+  ) async {
+    await pump(tester, const ScannerScanning());
+
+    final area = tester.getSize(find.byKey(const Key('fake-barcode-area')));
+    expect(windows.last, scanWindowFor(area));
+  });
+
+  testWidgets('a rejected barcode is explained while scanning continues', (
+    tester,
+  ) async {
+    await pump(tester, const ScannerScanning(invalidBarcodeRead: true));
+
+    expect(
+      find.text('Código lido não parece um número de seguimento.'),
+      findsOneWidget,
+    );
+    expect(find.text('fake-barcode'), findsOneWidget);
   });
 
   group('manual entry dialog', () {

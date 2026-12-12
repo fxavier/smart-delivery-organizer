@@ -89,14 +89,25 @@ class ScannerCubit extends Cubit<ScannerState> {
 
   Future<void> _onBarcode(DetectedBarcode barcode) async {
     if (state is! ScannerScanning || _lookingUp) return;
-    if (!_seen.add(barcode.value)) return;
-    await _checkTracking(barcode.value, barcode.format);
+    // A barcode is only ever a tracking number. Anything else (e.g. text
+    // that could hold an address) is dropped and never logged.
+    final tracking = parseTrackingNumber(barcode.value);
+    if (tracking == null) {
+      emit(const ScannerScanning(invalidBarcodeRead: true));
+      await _log(
+        ScanStatus.barcodeFailed,
+        errorMessage: 'not_a_tracking_number',
+      );
+      return;
+    }
+    if (!_seen.add(tracking)) return;
+    await _checkTracking(tracking, barcode.format);
   }
 
   Future<void> _onBarcodeError(Object error) async {
     if (_barcodeFailureLogged) return;
     _barcodeFailureLogged = true;
-    await _log(ScanStatus.barcodeFailed, errorMessage: '$error');
+    await _log(ScanStatus.barcodeFailed, errorMessage: 'decode_error');
   }
 
   /// Typed tracking number (unreadable barcode). Returns false, without any
