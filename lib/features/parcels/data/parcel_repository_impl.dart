@@ -1,0 +1,167 @@
+import 'package:drift/drift.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../../core/database/app_database.dart';
+import '../../../core/database/db_guard.dart';
+import '../../../core/errors/app_exception.dart';
+import '../../buildings/domain/building_matcher.dart';
+import '../domain/parcel.dart';
+import '../domain/parcel_repository.dart';
+
+class ParcelRepositoryImpl implements ParcelRepository {
+  ParcelRepositoryImpl(
+    this._db, {
+    BuildingMatcher matcher = const BuildingMatcher(),
+    DateTime Function() clock = DateTime.now,
+    String Function()? newId,
+  }) : _matcher = matcher,
+       _clock = clock,
+       _newId = newId ?? const Uuid().v4;
+
+  final AppDatabase _db;
+  final BuildingMatcher _matcher;
+  final DateTime Function() _clock;
+  final String Function() _newId;
+
+  @override
+  Stream<List<Parcel>> watchByBatch(String batchId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<Parcel?> getById(String id) =>
+      guardDb(() async => _toDomainOrNull(await _byId(id).getSingleOrNull()));
+
+  @override
+  Future<Parcel?> findByTrackingNumber(String trackingNumber) {
+    final tracking = _cleanTracking(trackingNumber);
+    if (tracking == null) return Future.value();
+    return guardDb(() async {
+      final row =
+          await (_db.select(
+            _db.parcels,
+          )..where((p) => p.trackingNumber.equals(tracking))).getSingleOrNull();
+      return _toDomainOrNull(row);
+    });
+  }
+
+  @override
+  Future<Parcel> create(ParcelDraft draft, {required String batchId}) {
+    final tracking = _cleanTracking(draft.trackingNumber);
+    return guardDb(
+      trackingNumber: tracking,
+      () => _db.transaction(() async {
+        await _rejectDuplicate(tracking);
+        final id = _newId();
+        await _db
+            .into(_db.parcels)
+            .insert(
+              ParcelsCompanion.insert(
+                id: id,
+                trackingNumber: Value(tracking),
+                barcodeFormat: Value(draft.barcodeFormat),
+                recipientName: draft.recipientName,
+                street: draft.street,
+                buildingNumber: draft.buildingNumber,
+                postalCode: draft.postalCode,
+                city: draft.city,
+                floor: Value(draft.floor),
+                apartment: Value(draft.apartment),
+                entrance: Value(draft.entrance),
+                status: ParcelStatus.pending,
+                scannedAt: _clock(),
+                requiresReview: Value(draft.requiresReview),
+                batchId: batchId,
+                buildingId: Value(await _resolveBuilding(draft)),
+              ),
+            );
+        return _toDomain(await _byId(id).getSingle());
+      }),
+    );
+  }
+
+  @override
+  Future<Parcel> updateDetails(String id, ParcelDraft draft) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> updateStatus(String id, ParcelStatus status) =>
+      throw UnimplementedError();
+
+  @override
+  Future<void> reassignBuilding(String parcelId, String? buildingId) =>
+      throw UnimplementedError();
+
+  /// Trimmed tracking number; blank means "no barcode read".
+  static String? _cleanTracking(String? raw) {
+    final t = raw?.trim();
+    return (t == null || t.isEmpty) ? null : t;
+  }
+
+  /// Throws when another parcel (other than [exceptId]) owns [tracking].
+  Future<void> _rejectDuplicate(String? tracking, {String? exceptId}) async {
+    if (tracking == null) return;
+    final query = _db.select(_db.parcels)
+      ..where((p) => p.trackingNumber.equals(tracking));
+    if (exceptId != null) query.where((p) => p.id.equals(exceptId).not());
+    if (await query.getSingleOrNull() != null) {
+      throw DuplicateTrackingNumberException(tracking);
+    }
+  }
+
+  /// Finds or creates the building for [draft]; null when the address is
+  /// too incomplete to be matched safely. Must run inside a transaction.
+  Future<String?> _resolveBuilding(ParcelDraft draft) async {
+    final key = _matcher.keyFor(
+      street: draft.street,
+      buildingNumber: draft.buildingNumber,
+      postalCode: draft.postalCode,
+      city: draft.city,
+      entrance: draft.entrance,
+    );
+    if (key == null) return null;
+    final existing =
+        await (_db.select(_db.buildings)
+          ..where((b) => b.normalizedKey.equals(key))).getSingleOrNull();
+    if (existing != null) return existing.id;
+    final id = _newId();
+    await _db
+        .into(_db.buildings)
+        .insert(
+          BuildingsCompanion.insert(
+            id: id,
+            street: draft.street,
+            buildingNumber: draft.buildingNumber,
+            postalCode: draft.postalCode,
+            city: draft.city,
+            entrance: Value(draft.entrance),
+            normalizedKey: key,
+          ),
+        );
+    return id;
+  }
+
+  SimpleSelectStatement<$ParcelsTable, ParcelRow> _byId(String id) =>
+      _db.select(_db.parcels)..where((p) => p.id.equals(id));
+
+  static Parcel? _toDomainOrNull(ParcelRow? r) =>
+      r == null ? null : _toDomain(r);
+
+  static Parcel _toDomain(ParcelRow r) => Parcel(
+    id: r.id,
+    trackingNumber: r.trackingNumber,
+    barcodeFormat: r.barcodeFormat,
+    recipientName: r.recipientName,
+    street: r.street,
+    buildingNumber: r.buildingNumber,
+    postalCode: r.postalCode,
+    city: r.city,
+    floor: r.floor,
+    apartment: r.apartment,
+    entrance: r.entrance,
+    status: r.status,
+    scannedAt: r.scannedAt,
+    requiresReview: r.requiresReview,
+    batchId: r.batchId,
+    buildingId: r.buildingId,
+  );
+}
