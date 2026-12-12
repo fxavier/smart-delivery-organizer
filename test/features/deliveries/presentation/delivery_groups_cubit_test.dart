@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -151,4 +153,33 @@ void main() {
           const DeliveryGroupsState(status: GroupsStatus.noBatch),
         ],
   );
+
+  test('a replaced source cannot emit after retry', () async {
+    final oldParcels = StreamController<List<Parcel>>(sync: true);
+    var calls = 0;
+    when(() => batches.watchActive()).thenAnswer(
+      (_) => calls++ == 0 ? Stream.value(batch) : Stream.value(null),
+    );
+    when(() => parcels.watchByBatch('b1')).thenAnswer((_) => oldParcels.stream);
+    final cubit = build();
+    await pumpEventQueue();
+    oldParcels.addError(const DatabaseException());
+
+    final after = <Object>[];
+    cubit.stream.listen(after.add);
+    cubit.retry();
+    oldParcels.addError(const DatabaseException());
+    await pumpEventQueue();
+
+    expect(
+      after.cast<DeliveryGroupsState>().map((s) => s.status),
+      isNot(contains(GroupsStatus.failure)),
+    );
+    expect(
+      cubit.state,
+      const DeliveryGroupsState(status: GroupsStatus.noBatch),
+    );
+    await cubit.close();
+    await oldParcels.close();
+  });
 }

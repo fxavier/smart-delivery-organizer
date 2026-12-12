@@ -127,8 +127,9 @@ class DashboardCubit extends Cubit<DashboardState> {
     );
   }
 
-  /// Drops the current subscriptions and subscribes again. Cancelling
-  /// stops delivery at once, so the cleanup future is not awaited.
+  /// Drops the current source and subscribes again. The old source stops
+  /// calling back as soon as cancel() is called, so its cleanup future is
+  /// not awaited.
   void retry() {
     if (isClosed) return;
     unawaited(_source.cancel());

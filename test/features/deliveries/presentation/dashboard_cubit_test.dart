@@ -109,4 +109,27 @@ void main() {
           const DashboardNoBatch(),
         ],
   );
+
+  test('a replaced source cannot emit after retry', () async {
+    final oldParcels = StreamController<List<Parcel>>(sync: true);
+    var calls = 0;
+    when(() => batches.watchActive()).thenAnswer(
+      (_) => calls++ == 0 ? Stream.value(batch) : Stream.value(null),
+    );
+    when(() => parcels.watchByBatch('b1')).thenAnswer((_) => oldParcels.stream);
+    final cubit = DashboardCubit(batches: batches, parcels: parcels);
+    await pumpEventQueue();
+    oldParcels.addError(const DatabaseException());
+
+    final after = <Object>[];
+    cubit.stream.listen(after.add);
+    cubit.retry();
+    oldParcels.addError(const DatabaseException());
+    await pumpEventQueue();
+
+    expect(after, isNot(contains(isA<DashboardFailure>())));
+    expect(cubit.state, isA<DashboardNoBatch>());
+    await cubit.close();
+    await oldParcels.close();
+  });
 }
