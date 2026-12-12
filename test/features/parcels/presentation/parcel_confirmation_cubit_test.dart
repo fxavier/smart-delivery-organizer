@@ -3,6 +3,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:smart_delivery_organizer/core/errors/app_exception.dart';
+import 'package:smart_delivery_organizer/features/deliveries/domain/delivery_batch.dart';
 import 'package:smart_delivery_organizer/features/parcels/domain/parcel.dart';
 import 'package:smart_delivery_organizer/features/parcels/domain/parcel_validator.dart';
 import 'package:smart_delivery_organizer/features/parcels/presentation/parcel_confirmation_cubit.dart';
@@ -234,6 +235,26 @@ void main() {
     expect(cubit.state.fieldWarnings, isEmpty);
     expect(cubit.state.generalWarnings, ['Leitura fraca.']);
   });
+
+  test(
+    'a confirmed save persists even if closed while resolving the batch',
+    () async {
+      final active = StreamController<DeliveryBatch?>();
+      when(() => batches.watchActive()).thenAnswer((_) => active.stream);
+      when(
+        () => parcels.create(any(), batchId: any(named: 'batchId')),
+      ).thenAnswer((_) async => saved);
+      final cubit = build();
+
+      final save = cubit.save();
+      await cubit.close();
+      active.add(batch);
+
+      await expectLater(save, completes);
+      verify(() => parcels.create(any(), batchId: 'b1')).called(1);
+      await active.close();
+    },
+  );
 }
 
 extension on ParcelDraft {

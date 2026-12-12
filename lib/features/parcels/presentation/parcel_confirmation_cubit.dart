@@ -205,7 +205,6 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
       } else {
         final batch = await _batches!.watchActive().first;
         if (batch == null) throw const NoActiveBatchException();
-        if (isClosed) return;
         saved = await _parcels.create(state.draft, batchId: batch.id);
       }
       next = state.copyWith(status: ConfirmationStatus.saved, saved: saved);
@@ -217,6 +216,7 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
         failure: DatabaseException('$e'),
       );
     }
+    // A confirmed save always completes; only the UI update is skipped.
     if (!isClosed) emit(next);
   }
 }
