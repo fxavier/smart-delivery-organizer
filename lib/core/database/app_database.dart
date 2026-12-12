@@ -32,8 +32,14 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   /// Production: opens `smart_delivery` in the app documents directory.
   /// Tests pass an executor, e.g. `NativeDatabase.memory()`.
-  AppDatabase([QueryExecutor? executor])
+  /// [clock] decides which scan logs have expired when the database opens.
+  AppDatabase([QueryExecutor? executor, this._clock = DateTime.now])
     : super(executor ?? driftDatabase(name: 'smart_delivery'));
+
+  /// Scan logs older than this are purged every time the database opens.
+  static const scanLogRetention = Duration(days: 30);
+
+  final DateTime Function() _clock;
 
   @override
   int get schemaVersion => 1;
@@ -51,6 +57,12 @@ class AppDatabase extends _$AppDatabase {
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      await purgeScanLogsOlderThan(_clock().subtract(scanLogRetention));
     },
   );
+
+  /// Deletes scan logs recorded before [cutoff]; returns how many.
+  Future<int> purgeScanLogsOlderThan(DateTime cutoff) =>
+      (delete(scanLogs)
+        ..where((l) => l.scannedAt.isSmallerThanValue(cutoff))).go();
 }
