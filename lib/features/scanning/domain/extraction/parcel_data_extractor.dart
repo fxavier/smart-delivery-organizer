@@ -106,6 +106,18 @@ class ParcelDataExtractor {
             _ambiguousDoorOrFloor,
           ),
         ],
+        if (floors.map((f) => f.floor).nonNulls.toSet().length > 1)
+          const ExtractionWarning(
+            ExtractionField.floor,
+            WarningKind.ambiguous,
+            'Andar ambíguo — confirme',
+          ),
+        if (floors.map((f) => f.apartment).nonNulls.toSet().length > 1)
+          const ExtractionWarning(
+            ExtractionField.apartment,
+            WarningKind.ambiguous,
+            'Porta ambígua — confirme',
+          ),
         if (name.ambiguous)
           const ExtractionWarning(
             ExtractionField.recipientName,

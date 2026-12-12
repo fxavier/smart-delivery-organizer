@@ -238,4 +238,23 @@ void main() {
     expect((r.postalCode, r.recipientName), ('1000-001', 'Ana Exemplo'));
     expect(r.warnings, isEmpty);
   });
+
+  test('conflicting floor or apartment across lines requires review', () {
+    const text = 'Ana Exemplo\nRua Teste 10 3º Esq\n2.º Dto\n1000-001 Lisboa';
+    final r = x.extract(const OcrResult(fullText: text, blocks: []));
+    expect(
+      [for (final w in r.warnings) (w.field, w.kind)],
+      [
+        (ExtractionField.floor, WarningKind.ambiguous),
+        (ExtractionField.apartment, WarningKind.ambiguous),
+      ],
+    );
+  });
+
+  test('the same floor repeated on two lines is not a conflict', () {
+    const text = 'Ana Exemplo\nRua Teste 10 3º Esq\n3.º andar\n1000-001 Lisboa';
+    final r = x.extract(const OcrResult(fullText: text, blocks: []));
+    expect((r.floor, r.apartment), ('3', 'ESQ'));
+    expect(r.warnings, isEmpty);
+  });
 }
