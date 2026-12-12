@@ -7,8 +7,8 @@
 ///   'Expedidor', 'Sender', 'Shipper', 'Devolver a', 'Return to', or
 ///   'De:'/'From:') opens a sender section.
 /// - A section runs until the next marker or until the line that closes an
-///   address (the postal-code line) or the end of its OCR block, whichever
-///   comes first; later lines are [LabelRole.unknown].
+///   address (its postal-code line), across OCR blocks; see [labelRoles] for
+///   the exceptions. Unmarked lines are [LabelRole.unknown].
 library;
 
 enum LabelRole { unknown, recipient, sender }
@@ -54,26 +54,110 @@ LabelMarker? labelMarker(String line) {
   return null;
 }
 
-/// Role of each line; [endsAddress] marks the line that closes an address.
-/// With [blocks] (OCR block index per line) a section also ends at a block
-/// boundary, unless the block ended with a bare marker line ('Destinatário:'),
-/// which then applies to the next block.
+// Covers every AddressNormalizer street type (tested), plus accented forms.
+const _typeWords = [
+  'rua',
+  'avenida',
+  'travessa',
+  'largo',
+  'praça',
+  'praca',
+  'estrada',
+  'alameda',
+  'beco',
+  'calçada',
+  'calcada',
+  'urbanização',
+  'urbanizacao',
+  'quinta',
+  'rotunda',
+];
+const _typeAbbreviations = [
+  'r',
+  'av',
+  'ave',
+  'avn',
+  'avda',
+  'tv',
+  'trv',
+  'trav',
+  'lg',
+  'lgo',
+  'pc',
+  'pç',
+  'pca',
+  'pr',
+  'est',
+  'estr',
+  'al',
+  'alam',
+  'bc',
+  'bco',
+  'calc',
+  'cc',
+  'urb',
+  'qta',
+  'rot',
+];
+final _streetType = RegExp(
+  '^(?:${_typeWords.join('|')}|(?:${_typeAbbreviations.join('|')})\\.?)'
+  r'(?=\s|$)',
+  caseSensitive: false,
+);
+
+/// End offset of the street type that starts [line] ('Rua', 'Av.'), or null.
+int? streetTypeAt(String line) => _streetType.firstMatch(line)?.end;
+
+/// Role of each line; [endsAddress] marks the line that closes an address
+/// (the postal-code line).
+///
+/// A marked section (recipient or sender) starts at its marker line and runs
+/// across OCR blocks until its own postal line or the next marker, except:
+/// - a marker line that already carries a name ('Remetente: Loja Lda') must
+///   be followed by an address line (street or postal); otherwise the
+///   section is that line alone;
+/// - a section that reaches neither a postal line of its own nor another
+///   marker ends at the end of the marker's OCR block ([blocks], one index
+///   per line), or right after the marker line when there are no blocks.
 List<LabelRole> labelRoles(
   List<String> lines, {
   required bool Function(String line) endsAddress,
   List<int>? blocks,
 }) {
-  var current = LabelRole.unknown;
-  var carry = false;
-  final roles = <LabelRole>[];
+  final roles = List.filled(lines.length, LabelRole.unknown);
+  bool isAddress(int i) =>
+      streetTypeAt(lines[i].trim()) != null || endsAddress(lines[i]);
   for (var i = 0; i < lines.length; i++) {
-    final newBlock = blocks != null && i > 0 && blocks[i] != blocks[i - 1];
-    if (newBlock && !carry) current = LabelRole.unknown;
     final marker = labelMarker(lines[i]);
-    current = marker?.role ?? current;
-    roles.add(current);
-    carry = marker != null && marker.inlineText.isEmpty;
-    if (endsAddress(lines[i])) current = LabelRole.unknown;
+    if (marker == null) continue;
+    var end = i;
+    var bounded = false;
+    for (var j = i + 1; j < lines.length; j++) {
+      if (labelMarker(lines[j]) != null) {
+        bounded = true;
+        break;
+      }
+      end = j;
+      if (endsAddress(lines[j])) {
+        bounded = true;
+        break;
+      }
+    }
+    final named = marker.inlineText.isNotEmpty;
+    if (named && (i + 1 >= lines.length || !isAddress(i + 1))) {
+      end = i;
+    } else if (!bounded) {
+      end = i;
+      while (blocks != null &&
+          end + 1 < lines.length &&
+          blocks[end + 1] == blocks[i]) {
+        end++;
+      }
+    }
+    for (var k = i; k <= end; k++) {
+      roles[k] = marker.role;
+    }
+    i = end;
   }
   return roles;
 }

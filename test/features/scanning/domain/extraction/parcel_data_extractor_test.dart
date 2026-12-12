@@ -257,4 +257,46 @@ void main() {
     expect((r.floor, r.apartment), ('3', 'ESQ'));
     expect(r.warnings, isEmpty);
   });
+
+  group('marked sections across OCR blocks', () {
+    test('a recipient address split into one block per line', () {
+      final r = x.extract(
+        ocr([
+          block(['Destinatário:']),
+          block(['Ana Exemplo']),
+          block(['Rua Teste 10']),
+          block(['1000-001 Lisboa']),
+          block(['Loja Fictícia Lda', 'Av Modelo 5', '4000-123 Porto']),
+        ]),
+      );
+      expect(
+        (r.recipientName, r.street, r.buildingNumber),
+        ('Ana Exemplo', 'Rua Teste', '10'),
+      );
+      expect((r.postalCode, r.city), ('1000-001', 'Lisboa'));
+      expect(r.warnings, isEmpty);
+    });
+
+    test('a sender marker in its own block still covers its address', () {
+      final r = x.extract(
+        ocr([
+          block(['Ana Exemplo', 'Rua Teste 10', '1000-001 Lisboa']),
+          block(['Remetente: Loja Fictícia Lda']),
+          block(['Av Modelo 5', '4000-123 Porto']),
+        ]),
+      );
+      expect((r.recipientName, r.street), ('Ana Exemplo', 'Rua Teste'));
+      expect(r.postalCode, '1000-001');
+      expect(r.warnings, isEmpty);
+    });
+
+    test('one-line sender then recipient, from fullText only', () {
+      const text =
+          'Remetente: Loja Fictícia Lda\nAna Exemplo\nRua Teste 1\n1000-001 Lisboa';
+      final r = x.extract(const OcrResult(fullText: text, blocks: []));
+      expect((r.recipientName, r.street), ('Ana Exemplo', 'Rua Teste'));
+      expect((r.postalCode, r.city), ('1000-001', 'Lisboa'));
+      expect(r.warnings, isEmpty);
+    });
+  });
 }

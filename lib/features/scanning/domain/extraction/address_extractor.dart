@@ -55,57 +55,6 @@ class AddressExtractor {
   static const _n = AddressNormalizer();
   static const _floors = FloorExtractor();
 
-  // Covers every AddressNormalizer street type (tested), plus accented forms.
-  static const _typeWords = [
-    'rua',
-    'avenida',
-    'travessa',
-    'largo',
-    'praça',
-    'praca',
-    'estrada',
-    'alameda',
-    'beco',
-    'calçada',
-    'calcada',
-    'urbanização',
-    'urbanizacao',
-    'quinta',
-    'rotunda',
-  ];
-  static const _typeAbbreviations = [
-    'r',
-    'av',
-    'ave',
-    'avn',
-    'avda',
-    'tv',
-    'trv',
-    'trav',
-    'lg',
-    'lgo',
-    'pc',
-    'pç',
-    'pca',
-    'pr',
-    'est',
-    'estr',
-    'al',
-    'alam',
-    'bc',
-    'bco',
-    'calc',
-    'cc',
-    'urb',
-    'qta',
-    'rot',
-  ];
-  static final _streetType = RegExp(
-    '^(?:${_typeWords.join('|')}|(?:${_typeAbbreviations.join('|')})\\.?)'
-    r'(?=\s|$)',
-    caseSensitive: false,
-  );
-
   // Optional 'n.º' marker, then a number, range or number+letter.
   static final _door = RegExp(
     r'(?<=^|[\s,])(?:n\.?\s*[º°o]\.?\s*|nr\.?\s*|n\.\s*|lote\s+|lt\.\s*)?'
@@ -129,7 +78,7 @@ class AddressExtractor {
     caseSensitive: false,
   );
 
-  bool isStreetLine(String line) => _streetType.hasMatch(line.trim());
+  bool isStreetLine(String line) => streetTypeAt(line.trim()) != null;
 
   static const _postal = PostalCodeExtractor();
 
@@ -207,7 +156,7 @@ class AddressExtractor {
   }
 
   RegExpMatch? _doorMatch(String text) {
-    final typeEnd = _streetType.firstMatch(text)!.end;
+    final typeEnd = streetTypeAt(text)!;
     for (final m in _door.allMatches(text)) {
       if (m.start < typeEnd) continue;
       if (_particleAfter.hasMatch(text.substring(m.end))) continue;
