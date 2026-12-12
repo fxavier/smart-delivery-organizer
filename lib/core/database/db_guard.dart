@@ -22,12 +22,20 @@ Future<T> guardDb<T>(
     rethrow;
   } on Exception catch (e) {
     throw translateDbError(e, trackingNumber: trackingNumber);
+  } on Error catch (e) {
+    // e.g. StateError from drift on a closed database: still a storage
+    // failure for the courier. Only the type is kept (messages may hold data).
+    throw DatabaseException(e.runtimeType.toString());
   }
 }
 
 /// Same translation for reactive queries.
 Stream<T> guardDbStream<T>(Stream<T> stream) => stream.handleError(
-  (Object e) => throw e is Exception ? translateDbError(e) : e,
+  (Object e) =>
+      throw switch (e) {
+        Exception() => translateDbError(e),
+        _ => DatabaseException(e.runtimeType.toString()),
+      },
 );
 
 AppException translateDbError(Exception e, {String? trackingNumber}) {

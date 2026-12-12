@@ -75,4 +75,21 @@ void main() {
       throwsA(isA<NotFoundException>()),
     );
   });
+
+  test('driver Errors become DatabaseException without their message', () {
+    expect(
+      guardDb<void>(() async => throw StateError('Ana Silva, Rua Augusta')),
+      throwsA(
+        isA<DatabaseException>().having(
+          (e) => e.detail,
+          'detail',
+          isNot(contains('Ana Silva')),
+        ),
+      ),
+    );
+    expect(
+      guardDbStream(Stream<int>.error(StateError('Ana Silva'))),
+      emitsError(isA<DatabaseException>()),
+    );
+  });
 }
