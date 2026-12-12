@@ -1,0 +1,80 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_delivery_organizer/features/scanning/domain/extraction/floor_extractor.dart';
+
+void main() {
+  const f = FloorExtractor();
+
+  FloorInfo x(String s) => f.extract(s);
+
+  group('floor', () {
+    test('R/C is the ground floor', () {
+      expect(x('R/C').floor, 'RC');
+    });
+
+    test('ground floor spellings map to RC', () {
+      for (final s in ['RC', 'r/c', 'R / C', 'Rés-do-chão', 'res do chao']) {
+        expect(x(s).floor, 'RC', reason: s);
+      }
+    });
+
+    test('cave and sub-level caves', () {
+      expect(x('Cave').floor, 'CAVE');
+      expect(x('1.ª Cave').floor, 'CAVE');
+      expect(x('2.ª Cave').floor, 'CAVE2');
+      expect(x('3ª cave').floor, 'CAVE3');
+    });
+
+    test('loja and sobreloja are distinct', () {
+      expect(x('Loja').floor, 'LOJA');
+      expect(x('Sobreloja').floor, 'SOBRELOJA');
+    });
+
+    test('numbered floors in their common spellings', () {
+      expect(x('1.º andar').floor, '1');
+      expect(x('1º').floor, '1');
+      expect(x('1 andar').floor, '1');
+      expect(x('3º Esq').floor, '3');
+      expect(x('2 Dto').floor, '2');
+      expect(x('Piso 4').floor, '4');
+      expect(x('10.º').floor, '10');
+    });
+
+    test('a bare number with no floor marker is not a floor', () {
+      expect(x('100').floor, isNull);
+      expect(x('Lisboa').floor, isNull);
+      expect(x('').floor, isNull);
+    });
+  });
+
+  group('apartment', () {
+    test('sides map to canonical ids', () {
+      expect(x('3º Esq').apartment, 'ESQ');
+      expect(x('3º Esq.').apartment, 'ESQ');
+      expect(x('1 Esquerdo').apartment, 'ESQ');
+      expect(x('2 Dto').apartment, 'DTO');
+      expect(x('2.º Direito').apartment, 'DTO');
+      expect(x('R/C Frente').apartment, 'FRENTE');
+      expect(x('1º Frt').apartment, 'FRENTE');
+      expect(x('4º Trás').apartment, 'TRAS');
+      expect(x('4 Tras').apartment, 'TRAS');
+    });
+
+    test('literal door ids are kept uppercased', () {
+      expect(x('Fração B'), const FloorInfo(apartment: 'B'));
+      expect(x('apt 3B'), const FloorInfo(apartment: '3B'));
+      expect(x('3º B'), const FloorInfo(floor: '3', apartment: 'B'));
+    });
+
+    test('floor and side together', () {
+      expect(x('R/C Esq'), const FloorInfo(floor: 'RC', apartment: 'ESQ'));
+      expect(
+        x('2.ª Cave Dto'),
+        const FloorInfo(floor: 'CAVE2', apartment: 'DTO'),
+      );
+    });
+
+    test('nothing recognised yields an empty result, never a guess', () {
+      expect(x('Lisboa').isEmpty, isTrue);
+    });
+  });
+}
