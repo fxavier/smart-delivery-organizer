@@ -47,18 +47,32 @@ class ParcelDetailsScreen extends StatelessWidget {
     ParcelStatus target,
   ) async {
     final cubit = context.read<ParcelDetailsCubit>();
-    if (target == ParcelStatus.pending) {
+    final confirm = switch (target) {
+      ParcelStatus.pending => (
+        title: 'Voltar a pendente?',
+        body:
+            'A encomenda está marcada como '
+            '"${parcelStatusLabel(parcel.status)}". Use esta opção apenas '
+            'para corrigir um engano; a encomenda volta à lista de '
+            'pendentes.',
+        action: 'Voltar a pendente',
+      ),
+      ParcelStatus.returned => (
+        title: 'Marcar como devolvida?',
+        body:
+            'A encomenda sai da distribuição e é devolvida ao remetente. '
+            'Se marcar por engano, pode voltar a pendente.',
+        action: 'Marcar devolvida',
+      ),
+      _ => null,
+    };
+    if (confirm != null) {
       final ok = await showDialog<bool>(
         context: context,
         builder:
             (ctx) => AlertDialog(
-              title: const Text('Voltar a pendente?'),
-              content: Text(
-                'A encomenda está marcada como '
-                '"${parcelStatusLabel(parcel.status)}". Use esta opção apenas '
-                'para corrigir um engano; a encomenda volta à lista de '
-                'pendentes.',
-              ),
+              title: Text(confirm.title),
+              content: Text(confirm.body),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
@@ -66,7 +80,7 @@ class ParcelDetailsScreen extends StatelessWidget {
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Voltar a pendente'),
+                  child: Text(confirm.action),
                 ),
               ],
             ),

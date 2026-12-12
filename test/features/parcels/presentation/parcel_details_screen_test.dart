@@ -73,6 +73,36 @@ void main() {
     verify(() => parcels.updateStatus('p1', ParcelStatus.pending)).called(1);
   });
 
+  testWidgets('marking returned asks for confirmation first', (tester) async {
+    await pump(tester, parcel('p1'));
+
+    await tester.tap(find.text('Devolvida'));
+    await tester.pumpAndSettle();
+    expect(find.text('Marcar como devolvida?'), findsOneWidget);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    verifyNever(() => parcels.updateStatus(any(), any()));
+
+    await tester.tap(find.text('Devolvida'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Marcar devolvida'));
+    await tester.pumpAndSettle();
+    verify(() => parcels.updateStatus('p1', ParcelStatus.returned)).called(1);
+  });
+
+  testWidgets('a returned parcel can go back to pending with confirmation', (
+    tester,
+  ) async {
+    await pump(tester, parcel('p1', status: ParcelStatus.returned));
+
+    await tester.tap(find.text('Voltar a pendente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Voltar a pendente?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Voltar a pendente'));
+    await tester.pumpAndSettle();
+    verify(() => parcels.updateStatus('p1', ParcelStatus.pending)).called(1);
+  });
+
   testWidgets('reassigns to another building or detaches it', (tester) async {
     when(() => buildings.getAll()).thenAnswer(
       (_) async => const [
