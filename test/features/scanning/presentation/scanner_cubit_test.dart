@@ -488,6 +488,7 @@ void main() {
         await detect(cubit);
         await cubit.openLabelCamera();
         await cubit.captureLabel();
+        verify(() => labelCamera.close()).called(1);
       },
       skip: 2,
       expect:
@@ -498,10 +499,160 @@ void main() {
               pendingTrackingNumber: _tracking,
             ),
           ],
-      verify: (_) {
+      verify: (_) => expect(deleted, isEmpty),
+    );
+  });
+
+  group('interruption and lifecycle', () {
+    Future<void> detect() async {
+      detections.add(const DetectedBarcode(_tracking, 'code128'));
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    test(
+      'closing mid-workflow logs cancelled and releases both cameras',
+      () async {
+        final cubit = build();
+        await detect();
+
+        await cubit.close();
+
+        verifyLogged(ScanStatus.cancelled, trackingNumber: _tracking);
+        verify(() => barcodeCamera.dispose()).called(1);
         verify(() => labelCamera.close()).called(1);
-        expect(deleted, isEmpty);
       },
     );
+
+    test('closing while idle logs nothing', () async {
+      await build().close();
+
+      verifyNever(
+        () => scanLogs.add(
+          trackingNumber: any(named: 'trackingNumber'),
+          status: any(named: 'status'),
+          errorMessage: any(named: 'errorMessage'),
+        ),
+      );
+    });
+
+    test(
+      'closing during OCR: photo still deleted, nothing emitted after close',
+      () async {
+        final recognition = Completer<OcrResult>();
+        when(() => ocr.recognize(any())).thenAnswer((_) => recognition.future);
+        final cubit = build();
+        await detect();
+        await cubit.openLabelCamera();
+        final capture = cubit.captureLabel();
+        await Future<void>.delayed(Duration.zero);
+
+        await cubit.close();
+        recognition.complete(_ocr);
+        await capture;
+
+        expect(deleted, [_imagePath]);
+        verifyLogged(ScanStatus.cancelled, trackingNumber: _tracking);
+        verifyNever(
+          () => scanLogs.add(
+            trackingNumber: any(named: 'trackingNumber'),
+            status: ScanStatus.success,
+            errorMessage: any(named: 'errorMessage'),
+          ),
+        );
+      },
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'leaving a read parcel for the next one logs it as cancelled',
+      build: build,
+      act: (cubit) async {
+        await detect();
+        await cubit.resumeScanning();
+      },
+      skip: 1,
+      expect: () => [const ScannerScanning()],
+      verify:
+          (_) => verifyLogged(ScanStatus.cancelled, trackingNumber: _tracking),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'app paused while scanning stops the scanner; resumed restarts it',
+      build: build,
+      act: (cubit) async {
+        await cubit.onAppPaused();
+        await cubit.onAppResumed();
+      },
+      expect: () => <ScannerState>[],
+      verify: (_) {
+        verifyInOrder([
+          () => barcodeCamera.stop(),
+          () => barcodeCamera.start(),
+        ]);
+      },
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'app paused during label capture releases the label camera',
+      build: build,
+      act: (cubit) async {
+        await detect();
+        await cubit.openLabelCamera();
+        await cubit.onAppPaused();
+        verify(() => labelCamera.close()).called(1);
+      },
+      skip: 2,
+      expect:
+          () => [
+            const ScannerBarcodeDetected(
+              trackingNumber: _tracking,
+              format: 'code128',
+              isDuplicate: false,
+            ),
+          ],
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'returning from settings after a permission denial retries the camera',
+      setUp: () {
+        var calls = 0;
+        when(() => barcodeCamera.start()).thenAnswer((_) async {
+          if (calls++ == 0) throw const CameraPermissionDeniedException();
+        });
+      },
+      build: build,
+      act: (cubit) async {
+        await cubit.start();
+        await cubit.onAppResumed();
+      },
+      expect:
+          () => [
+            const ScannerFailure(
+              CameraPermissionDeniedException(),
+              recoverable: false,
+            ),
+            const ScannerScanning(),
+          ],
+    );
+
+    test('barcode decode errors are logged once as barcodeFailed', () async {
+      final cubit = build();
+      detections
+        ..addError(Exception('decode'))
+        ..addError(Exception('decode'));
+      await Future<void>.delayed(Duration.zero);
+
+      verifyLogged(ScanStatus.barcodeFailed);
+      await cubit.close();
+    });
+
+    test('torch toggles on the barcode camera', () async {
+      when(() => barcodeCamera.toggleTorch()).thenAnswer((_) async {});
+      final cubit = build();
+
+      await cubit.toggleTorch();
+
+      verify(() => barcodeCamera.toggleTorch()).called(1);
+      await cubit.close();
+    });
   });
 }
