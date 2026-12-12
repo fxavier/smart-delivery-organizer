@@ -25,24 +25,29 @@ abstract final class Routes {
   static const settings = '/settings';
 }
 
+/// Builds the page for a named route. A wrong or missing argument, or an
+/// unknown name, is a programming error and fails loudly instead of silently
+/// opening another dashboard.
 Route<dynamic> onGenerateRoute(RouteSettings settings) {
   final args = settings.arguments;
   final Widget page = switch (settings.name) {
-    Routes.confirmParcel when args is ScanDraft =>
-      ParcelConfirmationScreen.create(args),
-    Routes.parcelDetails when args is String => ParcelDetailsScreen.create(
-      args,
-    ),
+    Routes.dashboard || null => DashboardScreen.create(),
     Routes.scanner => ScannerPage(
       ocrService: getIt(),
       extractor: getIt(),
       parcelRepository: getIt(),
       scanLogRepository: getIt(),
     ),
+    Routes.confirmParcel when args is ScanDraft =>
+      ParcelConfirmationScreen.create(args),
+    Routes.parcelDetails when args is String => ParcelDetailsScreen.create(
+      args,
+    ),
     Routes.groups => DeliveryGroupsScreen.create(),
     Routes.batches => DeliveryBatchScreen.create(),
     Routes.settings => const SettingsScreen(),
-    _ => DashboardScreen.create(),
+    final name =>
+      throw ArgumentError.value(args, 'arguments', 'invalid for route $name'),
   };
   return MaterialPageRoute<void>(settings: settings, builder: (_) => page);
 }

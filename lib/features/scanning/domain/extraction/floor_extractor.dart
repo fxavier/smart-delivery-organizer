@@ -78,7 +78,10 @@ class FloorExtractor {
       return FloorInfo(floor: n == 0 ? 'RC' : '$n');
     }
     final info = extract(t);
-    return info.isEmpty ? FloorInfo(floor: t.toUpperCase()) : info;
+    if (info.floor != null || isSideWord(t)) return info;
+    // No floor recognised: keep the courier's text (normalised, as floor.dart
+    // prescribes) so nothing typed is lost, alongside any apartment found.
+    return FloorInfo(floor: _n.text(t), apartment: info.apartment);
   }
 
   /// Whether [word] is an apartment side ('Esq', 'Dto.', 'Frente', 'Trás').
@@ -109,7 +112,10 @@ class FloorExtractor {
     if (RegExp(r'\bSOBRELOJA\b').hasMatch(t)) return 'SOBRELOJA';
     if (RegExp(r'\bLOJA\b').hasMatch(t)) return 'LOJA';
     final n = _numbered.firstMatch(t) ?? _andarN.firstMatch(t);
-    if (n != null) return int.parse(n.group(1)!).toString();
+    if (n != null) {
+      final level = int.parse(n.group(1)!);
+      return level == 0 ? 'RC' : '$level';
+    }
     return null;
   }
 

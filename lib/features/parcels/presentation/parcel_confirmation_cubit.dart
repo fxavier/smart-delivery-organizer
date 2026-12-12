@@ -160,22 +160,10 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
   /// the floor text.
   static ParcelDraft _withCanonicalFloor(ParcelDraft d) {
     final info = const FloorExtractor().canonicalise(d.floor ?? '');
-    final typedApartment = d.apartment?.trim();
-    return ParcelDraft(
-      trackingNumber: d.trackingNumber,
-      barcodeFormat: d.barcodeFormat,
-      recipientName: d.recipientName,
-      street: d.street,
-      buildingNumber: d.buildingNumber,
-      postalCode: d.postalCode,
-      city: d.city,
+    final typed = d.apartment?.trim().toUpperCase();
+    return d.withFloor(
       floor: info.floor,
-      apartment:
-          (typedApartment == null || typedApartment.isEmpty)
-              ? info.apartment
-              : typedApartment,
-      entrance: d.entrance,
-      requiresReview: d.requiresReview,
+      apartment: (typed == null || typed.isEmpty) ? info.apartment : typed,
     );
   }
 

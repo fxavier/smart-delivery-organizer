@@ -76,7 +76,7 @@ class ParcelDetailsCubit extends Cubit<ParcelDetailsState> {
     } catch (e) {
       next = ParcelDetailsState(
         parcel: state.parcel,
-        error: DatabaseException('$e'),
+        error: DatabaseException(e.runtimeType.toString()),
       );
     }
     if (!isClosed) emit(next);

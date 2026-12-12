@@ -296,6 +296,36 @@ void main() {
       expect(saved.apartment, 'B');
     });
 
+    test('a typed apartment is stored uppercased', () async {
+      final saved = await savedDraftFor(typed('3', apartment: ' esq '));
+      expect(saved.apartment, 'ESQ');
+    });
+
+    test('unrecognised floor text is kept', () async {
+      final saved = await savedDraftFor(typed('Mezanino Esq', apartment: 'B'));
+      expect(saved.floor, 'MEZANINO ESQ');
+      expect(saved.apartment, 'B');
+    });
+
+    test('editing a parcel canonicalises the floor too', () async {
+      final existing = parcel('p1');
+      when(
+        () => parcels.updateDetails(any(), any()),
+      ).thenAnswer((_) async => existing);
+      final cubit = ParcelConfirmationCubit.edit(
+        parcel: existing,
+        parcels: parcels,
+      )..changed(typed('R/C Dto'));
+      await cubit.save();
+      final saved =
+          verify(
+                () => parcels.updateDetails('p1', captureAny()),
+              ).captured.single
+              as ParcelDraft;
+      expect(saved.floor, 'RC');
+      expect(saved.apartment, 'DTO');
+    });
+
     test('canonical values stay unchanged; blank → unknown', () async {
       expect((await savedDraftFor(typed('CAVE2'))).floor, 'CAVE2');
       expect((await savedDraftFor(typed('  '))).floor, isNull);

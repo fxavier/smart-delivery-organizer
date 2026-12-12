@@ -88,6 +88,19 @@ void main() {
   group('canonicalise (courier-typed floor)', () {
     FloorInfo c(String s) => f.canonicalise(s);
 
+    test('unrecognised floor text is never lost', () {
+      expect(
+        c('Mezanino Esq'),
+        const FloorInfo(floor: 'MEZANINO ESQ', apartment: 'ESQ'),
+      );
+      expect(c('Sótão'), const FloorInfo(floor: 'SOTAO'));
+    });
+
+    test('floor 0 is the ground floor', () {
+      expect(f.extract('Piso 0').floor, 'RC');
+      expect(c('Piso 0'), const FloorInfo(floor: 'RC'));
+    });
+
     test('label spellings canonicalise as in extraction', () {
       expect(c('R/C'), const FloorInfo(floor: 'RC'));
       expect(c('1º'), const FloorInfo(floor: '1'));

@@ -89,7 +89,8 @@ class DeliveryBatchCubit extends Cubit<DeliveryBatchState> {
     emit(
       state.copyWith(
         loading: false,
-        error: e is AppException ? e : DatabaseException('$e'),
+        error:
+            e is AppException ? e : DatabaseException(e.runtimeType.toString()),
       ),
     );
   }

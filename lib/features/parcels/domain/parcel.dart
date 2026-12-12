@@ -34,6 +34,22 @@ class ParcelDraft extends Equatable {
   final String? entrance;
   final bool requiresReview;
 
+  /// Same draft with another floor and apartment (both may become null).
+  ParcelDraft withFloor({required String? floor, required String? apartment}) =>
+      ParcelDraft(
+        trackingNumber: trackingNumber,
+        barcodeFormat: barcodeFormat,
+        recipientName: recipientName,
+        street: street,
+        buildingNumber: buildingNumber,
+        postalCode: postalCode,
+        city: city,
+        floor: floor,
+        apartment: apartment,
+        entrance: entrance,
+        requiresReview: requiresReview,
+      );
+
   @override
   List<Object?> get props => [
     trackingNumber,
