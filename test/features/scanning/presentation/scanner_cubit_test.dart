@@ -106,6 +106,66 @@ void main() {
     ),
   ).called(1);
 
+  group('camera start', () {
+    blocTest<ScannerCubit, ScannerState>(
+      'permission denied → non-recoverable failure (manual entry still possible)',
+      setUp: () {
+        when(
+          () => barcodeCamera.start(),
+        ).thenThrow(const CameraPermissionDeniedException());
+      },
+      build: build,
+      act: (cubit) => cubit.start(),
+      expect:
+          () => [
+            const ScannerFailure(
+              CameraPermissionDeniedException(),
+              recoverable: false,
+            ),
+          ],
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'camera unavailable → recoverable failure',
+      setUp: () {
+        when(
+          () => barcodeCamera.start(),
+        ).thenThrow(const CameraUnavailableException());
+      },
+      build: build,
+      act: (cubit) => cubit.start(),
+      expect:
+          () => [
+            const ScannerFailure(
+              CameraUnavailableException(),
+              recoverable: true,
+            ),
+          ],
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'manual entry is accepted after a camera failure',
+      setUp: () {
+        when(
+          () => barcodeCamera.start(),
+        ).thenThrow(const CameraPermissionDeniedException());
+      },
+      build: build,
+      act: (cubit) async {
+        await cubit.start();
+        await cubit.submitManualTracking('AB123456');
+      },
+      skip: 1,
+      expect:
+          () => [
+            const ScannerBarcodeDetected(
+              trackingNumber: 'AB123456',
+              isDuplicate: false,
+            ),
+          ],
+    );
+  });
+
   group('barcode detection', () {
     blocTest<ScannerCubit, ScannerState>(
       'a tracking number already registered → duplicate, logged',
@@ -183,6 +243,69 @@ void main() {
           ],
       verify:
           (_) => verifyNever(() => parcels.findByTrackingNumber('OTHER123')),
+    );
+  });
+
+  group('manual tracking entry', () {
+    test('parseTrackingNumber trims, uppercases and accepts 6–40 alnum', () {
+      expect(parseTrackingNumber('  ab12cd34 '), 'AB12CD34');
+      expect(parseTrackingNumber('A' * 40), 'A' * 40);
+      expect(parseTrackingNumber('ABC12'), isNull);
+      expect(parseTrackingNumber('A' * 41), isNull);
+      expect(parseTrackingNumber('AB-123456'), isNull);
+      expect(parseTrackingNumber('   '), isNull);
+    });
+
+    late bool accepted;
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a valid number is normalised and goes through the duplicate check',
+      build: build,
+      act:
+          (cubit) async =>
+              accepted = await cubit.submitManualTracking(' ab123456 '),
+      expect:
+          () => [
+            const ScannerBarcodeDetected(
+              trackingNumber: 'AB123456',
+              isDuplicate: false,
+            ),
+          ],
+      verify: (_) {
+        expect(accepted, isTrue);
+        verify(() => parcels.findByTrackingNumber('AB123456')).called(1);
+      },
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a typed duplicate is shown as duplicate and logged',
+      setUp: () {
+        when(
+          () => parcels.findByTrackingNumber('AB123456'),
+        ).thenAnswer((_) async => _FakeParcel());
+      },
+      build: build,
+      act: (cubit) => cubit.submitManualTracking('AB123456'),
+      expect:
+          () => [
+            const ScannerBarcodeDetected(
+              trackingNumber: 'AB123456',
+              isDuplicate: true,
+            ),
+          ],
+      verify:
+          (_) => verifyLogged(ScanStatus.duplicate, trackingNumber: 'AB123456'),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'an invalid number is rejected without any state change',
+      build: build,
+      act: (cubit) async => accepted = await cubit.submitManualTracking('ab'),
+      expect: () => <ScannerState>[],
+      verify: (_) {
+        expect(accepted, isFalse);
+        verifyNever(() => parcels.findByTrackingNumber(any()));
+      },
     );
   });
 
@@ -282,6 +405,103 @@ void main() {
             ),
           ],
       verify: (_) => expect(deleted, [_imagePath]),
+    );
+  });
+
+  group('without photo', () {
+    Future<void> detect(ScannerCubit cubit) async {
+      detections.add(const DetectedBarcode(_tracking, 'code128'));
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    const draftWithoutOcr = ScannerCompleted(
+      ScanDraft(trackingNumber: _tracking, barcodeFormat: 'code128'),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      '"Continuar sem foto" completes with an empty form',
+      build: build,
+      act: (cubit) async {
+        await detect(cubit);
+        await cubit.continueWithoutPhoto();
+      },
+      skip: 1,
+      expect: () => [draftWithoutOcr],
+      verify: (_) {
+        verifyNever(() => labelCamera.open());
+        verifyLogged(ScanStatus.success, trackingNumber: _tracking);
+      },
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'a duplicate cannot proceed to photo or form',
+      setUp: () {
+        when(
+          () => parcels.findByTrackingNumber(_tracking),
+        ).thenAnswer((_) async => _FakeParcel());
+      },
+      build: build,
+      act: (cubit) async {
+        await detect(cubit);
+        await cubit.openLabelCamera();
+        await cubit.continueWithoutPhoto();
+      },
+      skip: 1,
+      expect: () => <ScannerState>[],
+      verify: (_) => verifyNever(() => labelCamera.open()),
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'label camera failure keeps the tracking number; can continue without photo',
+      setUp: () {
+        when(
+          () => labelCamera.open(),
+        ).thenThrow(const CameraUnavailableException());
+      },
+      build: build,
+      act: (cubit) async {
+        await detect(cubit);
+        await cubit.openLabelCamera();
+        await cubit.continueWithoutPhoto();
+      },
+      skip: 1,
+      expect:
+          () => [
+            const ScannerFailure(
+              CameraUnavailableException(),
+              recoverable: true,
+              pendingTrackingNumber: _tracking,
+            ),
+            draftWithoutOcr,
+          ],
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'capture failure releases the label camera and keeps the tracking number',
+      setUp: () {
+        when(
+          () => labelCamera.capture(),
+        ).thenThrow(const CameraUnavailableException());
+      },
+      build: build,
+      act: (cubit) async {
+        await detect(cubit);
+        await cubit.openLabelCamera();
+        await cubit.captureLabel();
+      },
+      skip: 2,
+      expect:
+          () => [
+            const ScannerFailure(
+              CameraUnavailableException(),
+              recoverable: true,
+              pendingTrackingNumber: _tracking,
+            ),
+          ],
+      verify: (_) {
+        verify(() => labelCamera.close()).called(1);
+        expect(deleted, isEmpty);
+      },
     );
   });
 }
