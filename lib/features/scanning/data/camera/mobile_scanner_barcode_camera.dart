@@ -41,8 +41,12 @@ class MobileScannerBarcodeCamera implements BarcodeCamera {
           .where((b) => b != null)
           .cast<DetectedBarcode>();
 
+  /// No-op while a start is already in progress (e.g. the app resumes while
+  /// the permission prompt of the first start is still open); that start
+  /// reports its own outcome.
   @override
   Future<void> start() async {
+    if (controller.value.isStarting) return;
     try {
       await controller.start();
     } on MobileScannerException catch (e) {

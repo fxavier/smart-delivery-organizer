@@ -122,6 +122,7 @@ class ScannerCubit extends Cubit<ScannerState> {
     try {
       existing = await _parcels.findByTrackingNumber(tracking);
     } on AppException catch (e) {
+      _seen.remove(tracking); // not handled yet: allow a retry
       _fail(e);
       return;
     } finally {
@@ -227,7 +228,7 @@ class ScannerCubit extends Cubit<ScannerState> {
   /// App backgrounded: release whichever camera is held.
   Future<void> onAppPaused() async {
     switch (state) {
-      case ScannerScanning():
+      case ScannerScanning() || ScannerBarcodeDetected():
         await _barcodeCamera.stop();
       case ScannerCapturingLabel():
         await _labelCamera.close();
@@ -238,11 +239,11 @@ class ScannerCubit extends Cubit<ScannerState> {
     }
   }
 
-  /// App foregrounded: restart scanning, or retry after the courier may have
-  /// granted the camera permission in the phone settings.
+  /// App foregrounded: restart the live preview, or retry after the courier
+  /// may have granted the camera permission in the phone settings.
   Future<void> onAppResumed() async {
     switch (state) {
-      case ScannerScanning():
+      case ScannerScanning() || ScannerBarcodeDetected():
         await _startBarcodeCamera();
       case ScannerFailure(error: CameraPermissionDeniedException())
           when _pending == null:

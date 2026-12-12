@@ -244,6 +244,36 @@ void main() {
       verify:
           (_) => verifyNever(() => parcels.findByTrackingNumber('OTHER123')),
     );
+    blocTest<ScannerCubit, ScannerState>(
+      'a failed lookup can be retried with the same barcode',
+      setUp: () {
+        var calls = 0;
+        when(() => parcels.findByTrackingNumber(_tracking)).thenAnswer((
+          _,
+        ) async {
+          if (calls++ == 0) throw const DatabaseException();
+          return null;
+        });
+      },
+      build: build,
+      act: (cubit) async {
+        detections.add(const DetectedBarcode(_tracking, 'code128'));
+        await Future<void>.delayed(Duration.zero);
+        await cubit.resumeScanning();
+        detections.add(const DetectedBarcode(_tracking, 'code128'));
+        await Future<void>.delayed(Duration.zero);
+      },
+      expect:
+          () => [
+            const ScannerFailure(DatabaseException(), recoverable: true),
+            const ScannerScanning(),
+            const ScannerBarcodeDetected(
+              trackingNumber: _tracking,
+              format: 'code128',
+              isDuplicate: false,
+            ),
+          ],
+    );
   });
 
   group('manual tracking entry', () {
@@ -589,6 +619,20 @@ void main() {
           () => barcodeCamera.start(),
         ]);
       },
+    );
+
+    blocTest<ScannerCubit, ScannerState>(
+      'app paused while a read barcode is shown also releases the scanner',
+      build: build,
+      act: (cubit) async {
+        await detect();
+        await cubit.onAppPaused();
+        verify(() => barcodeCamera.stop()).called(1);
+        await cubit.onAppResumed();
+        verify(() => barcodeCamera.start()).called(1);
+      },
+      skip: 1,
+      expect: () => <ScannerState>[],
     );
 
     blocTest<ScannerCubit, ScannerState>(
