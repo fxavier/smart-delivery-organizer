@@ -142,15 +142,17 @@ class ScannerCubit extends Cubit<ScannerState> {
     await _log(ScanStatus.barcodeFailed, errorMessage: 'decode_error');
   }
 
-  /// Typed tracking number (unreadable barcode). Returns false, without any
-  /// state change, when the value is invalid (see [parseTrackingNumber]) or
-  /// manual entry is not offered in the current state.
-  Future<bool> submitManualTracking(String raw) async {
+  /// Typed tracking number (unreadable barcode). Nothing changes unless the
+  /// result is [ManualEntryResult.accepted].
+  Future<ManualEntryResult> submitManualTracking(String raw) async {
     final tracking = parseTrackingNumber(raw);
-    if (tracking == null || _lookingUp || !_acceptsManualEntry) return false;
+    if (tracking == null) return ManualEntryResult.invalid;
+    if (_lookingUp || !_acceptsManualEntry) {
+      return ManualEntryResult.unavailable;
+    }
     _seen.add(tracking);
     await _checkTracking(TrackingRead(tracking));
-    return true;
+    return ManualEntryResult.accepted;
   }
 
   /// Mirrors where the screen offers "Introduzir manualmente".
@@ -427,6 +429,16 @@ class ScannerCubit extends Cubit<ScannerState> {
   void emit(ScannerState state) {
     if (!isClosed) super.emit(state);
   }
+}
+
+enum ManualEntryResult {
+  accepted,
+
+  /// Not a tracking number (see [parseTrackingNumber]).
+  invalid,
+
+  /// A read is in progress or manual entry is not offered in this state.
+  unavailable,
 }
 
 final _trackingPattern = RegExp(r'^[A-Z0-9]{6,40}$');

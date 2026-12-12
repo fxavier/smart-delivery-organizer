@@ -406,14 +406,14 @@ void main() {
       expect(parseTrackingNumber('   '), isNull);
     });
 
-    late bool accepted;
+    late ManualEntryResult result;
 
     blocTest<ScannerCubit, ScannerState>(
       'a valid number is normalised and goes through the duplicate check',
       build: build,
       act:
           (cubit) async =>
-              accepted = await cubit.submitManualTracking(' ab123456 '),
+              result = await cubit.submitManualTracking(' ab123456 '),
       expect:
           () => [
             const ScannerBarcodeDetected(
@@ -422,7 +422,7 @@ void main() {
             ),
           ],
       verify: (_) {
-        expect(accepted, isTrue);
+        expect(result, ManualEntryResult.accepted);
         verify(() => parcels.findByTrackingNumber('AB123456')).called(1);
       },
     );
@@ -450,10 +450,10 @@ void main() {
     blocTest<ScannerCubit, ScannerState>(
       'an invalid number is rejected without any state change',
       build: build,
-      act: (cubit) async => accepted = await cubit.submitManualTracking('ab'),
+      act: (cubit) async => result = await cubit.submitManualTracking('ab'),
       expect: () => <ScannerState>[],
       verify: (_) {
-        expect(accepted, isFalse);
+        expect(result, ManualEntryResult.invalid);
         verifyNever(() => parcels.findByTrackingNumber(any()));
       },
     );
@@ -463,10 +463,10 @@ void main() {
       build: build,
       act: (cubit) async {
         await detect();
-        accepted = await cubit.submitManualTracking('AB123456');
+        result = await cubit.submitManualTracking('AB123456');
       },
       expect: () => [_detected],
-      verify: (_) => expect(accepted, isFalse),
+      verify: (_) => expect(result, ManualEntryResult.unavailable),
     );
   });
 

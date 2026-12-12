@@ -32,7 +32,9 @@ void main() {
     when(() => cubit.captureLabel()).thenAnswer((_) async {});
     when(() => cubit.continueWithoutPhoto()).thenAnswer((_) async {});
     when(() => cubit.resumeScanning()).thenAnswer((_) async {});
-    when(() => cubit.submitManualTracking(any())).thenAnswer((_) async => true);
+    when(
+      () => cubit.submitManualTracking(any()),
+    ).thenAnswer((_) async => ManualEntryResult.accepted);
   });
 
   Future<void> pump(WidgetTester tester, ScannerState state) async {
@@ -136,7 +138,7 @@ void main() {
         'pt-PT message', (tester) async {
       when(
         () => cubit.submitManualTracking(any()),
-      ).thenAnswer((_) async => false);
+      ).thenAnswer((_) async => ManualEntryResult.invalid);
       await pump(tester, const ScannerScanning());
       await tester.tap(find.text('Introduzir manualmente'));
       await tester.pumpAndSettle();
@@ -151,6 +153,25 @@ void main() {
       );
       expect(find.byType(AlertDialog), findsOneWidget);
       verify(() => cubit.submitManualTracking('ab')).called(1);
+    });
+
+    testWidgets('a busy scanner asks the courier to wait', (tester) async {
+      when(
+        () => cubit.submitManualTracking(any()),
+      ).thenAnswer((_) async => ManualEntryResult.unavailable);
+      await pump(tester, const ScannerScanning());
+      await tester.tap(find.text('Introduzir manualmente'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'AB123456');
+      await tester.tap(find.text('Confirmar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aguarde — leitura em curso.'), findsOneWidget);
+      expect(
+        find.text('Introduza entre 6 e 40 letras ou algarismos.'),
+        findsNothing,
+      );
     });
 
     testWidgets('submits the normalised number and closes', (tester) async {

@@ -276,11 +276,11 @@ class _ScanWindowOverlay extends StatelessWidget {
 }
 
 /// Validation is the cubit's: the dialog stays open with the message when
-/// [onSubmit] rejects the value.
+/// [onSubmit] rejects the value (format or busy).
 class _ManualEntryDialog extends StatefulWidget {
   const _ManualEntryDialog({required this.onSubmit});
 
-  final Future<bool> Function(String raw) onSubmit;
+  final Future<ManualEntryResult> Function(String raw) onSubmit;
 
   @override
   State<_ManualEntryDialog> createState() => _ManualEntryDialogState();
@@ -301,15 +301,19 @@ class _ManualEntryDialogState extends State<_ManualEntryDialog> {
   Future<void> _submit() async {
     if (_submitting) return;
     setState(() => _submitting = true);
-    final accepted = await widget.onSubmit(_controller.text);
+    final result = await widget.onSubmit(_controller.text);
     if (!mounted) return;
-    if (accepted) {
+    if (result == ManualEntryResult.accepted) {
       Navigator.of(context).pop();
       return;
     }
     setState(() {
       _submitting = false;
-      _error = 'Introduza entre 6 e 40 letras ou algarismos.';
+      _error = switch (result) {
+        ManualEntryResult.invalid =>
+          'Introduza entre 6 e 40 letras ou algarismos.',
+        _ => 'Aguarde — leitura em curso.',
+      };
     });
   }
 
