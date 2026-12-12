@@ -115,7 +115,7 @@ class ParcelRepositoryImpl implements ParcelRepository {
 
   @override
   Future<void> updateStatus(String id, ParcelStatus status) =>
-      _updateOne(id, ParcelsCompanion(status: Value(status)));
+      guardDb(() => _updateOne(id, ParcelsCompanion(status: Value(status))));
 
   @override
   Future<void> reassignBuilding(String parcelId, String? buildingId) => guardDb(
@@ -134,12 +134,11 @@ class ParcelRepositoryImpl implements ParcelRepository {
   );
 
   /// Writes [changes] to one parcel; NotFoundException when it is absent.
-  Future<void> _updateOne(String id, ParcelsCompanion changes) =>
-      guardDb(() async {
-        final count = await (_db.update(_db.parcels)
-          ..where((p) => p.id.equals(id))).write(changes);
-        if (count == 0) throw const NotFoundException('encomenda');
-      });
+  Future<void> _updateOne(String id, ParcelsCompanion changes) async {
+    final count = await (_db.update(_db.parcels)
+      ..where((p) => p.id.equals(id))).write(changes);
+    if (count == 0) throw const NotFoundException('encomenda');
+  }
 
   Future<void> _requireParcel(String id) async {
     if (await _byId(id).getSingleOrNull() == null) {
@@ -154,6 +153,8 @@ class ParcelRepositoryImpl implements ParcelRepository {
   }
 
   /// Throws when another parcel (other than [exceptId]) owns [tracking].
+  /// This check is the authority; the UNIQUE-violation translation in
+  /// guardDb is only the backstop for a concurrent writer.
   Future<void> _rejectDuplicate(String? tracking, {String? exceptId}) async {
     if (tracking == null) return;
     final query = _db.select(_db.parcels)
