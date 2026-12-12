@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/database/db_guard.dart';
 import '../domain/building.dart';
@@ -9,8 +10,18 @@ class BuildingRepositoryImpl implements BuildingRepository {
   final AppDatabase _db;
 
   @override
-  Stream<List<Building>> watchByBatch(String batchId) =>
-      throw UnimplementedError();
+  Stream<List<Building>> watchByBatch(String batchId) {
+    final p = _db.parcels;
+    final inBatch =
+        _db.selectOnly(p)
+          ..addColumns([p.buildingId])
+          ..where(p.batchId.equals(batchId) & p.buildingId.isNotNull());
+    final query = _db.select(_db.buildings)
+      ..where((b) => b.id.isInQuery(inBatch));
+    return guardDbStream(
+      query.watch().map((rows) => rows.map(toDomain).toList()),
+    );
+  }
 
   @override
   Future<List<Building>> getAll() => guardDb(() async {

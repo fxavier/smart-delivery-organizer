@@ -24,8 +24,13 @@ class ParcelRepositoryImpl implements ParcelRepository {
   final String Function() _newId;
 
   @override
-  Stream<List<Parcel>> watchByBatch(String batchId) =>
-      throw UnimplementedError();
+  Stream<List<Parcel>> watchByBatch(String batchId) {
+    final query = _db.select(_db.parcels)
+      ..where((p) => p.batchId.equals(batchId));
+    return guardDbStream(
+      query.watch().map((rows) => rows.map(_toDomain).toList()),
+    );
+  }
 
   @override
   Future<Parcel?> getById(String id) =>
@@ -80,16 +85,67 @@ class ParcelRepositoryImpl implements ParcelRepository {
   }
 
   @override
-  Future<Parcel> updateDetails(String id, ParcelDraft draft) =>
-      throw UnimplementedError();
+  Future<Parcel> updateDetails(String id, ParcelDraft draft) {
+    final tracking = _cleanTracking(draft.trackingNumber);
+    return guardDb(
+      trackingNumber: tracking,
+      () => _db.transaction(() async {
+        await _requireParcel(id);
+        await _rejectDuplicate(tracking, exceptId: id);
+        await (_db.update(_db.parcels)..where((p) => p.id.equals(id))).write(
+          ParcelsCompanion(
+            trackingNumber: Value(tracking),
+            barcodeFormat: Value(draft.barcodeFormat),
+            recipientName: Value(draft.recipientName),
+            street: Value(draft.street),
+            buildingNumber: Value(draft.buildingNumber),
+            postalCode: Value(draft.postalCode),
+            city: Value(draft.city),
+            floor: Value(draft.floor),
+            apartment: Value(draft.apartment),
+            entrance: Value(draft.entrance),
+            requiresReview: Value(draft.requiresReview),
+            buildingId: Value(await _resolveBuilding(draft)),
+          ),
+        );
+        return _toDomain(await _byId(id).getSingle());
+      }),
+    );
+  }
 
   @override
   Future<void> updateStatus(String id, ParcelStatus status) =>
-      throw UnimplementedError();
+      _updateOne(id, ParcelsCompanion(status: Value(status)));
 
   @override
-  Future<void> reassignBuilding(String parcelId, String? buildingId) =>
-      throw UnimplementedError();
+  Future<void> reassignBuilding(String parcelId, String? buildingId) => guardDb(
+    () => _db.transaction(() async {
+      if (buildingId != null) {
+        final building =
+            await (_db.select(_db.buildings)
+              ..where((b) => b.id.equals(buildingId))).getSingleOrNull();
+        if (building == null) throw NotFoundException('prédio $buildingId');
+      }
+      await _updateOne(
+        parcelId,
+        ParcelsCompanion(buildingId: Value(buildingId)),
+      );
+    }),
+  );
+
+  /// Writes [changes] to one parcel; NotFoundException when it is absent.
+  Future<void> _updateOne(String id, ParcelsCompanion changes) =>
+      guardDb(() async {
+        final count = await (_db.update(_db.parcels)
+          ..where((p) => p.id.equals(id))).write(changes);
+        if (count == 0) throw NotFoundException('encomenda $id');
+      });
+
+  Future<void> _requireParcel(String id) async {
+    if (await _byId(id).getSingleOrNull() == null) {
+      throw NotFoundException('encomenda $id');
+    }
+  }
 
   /// Trimmed tracking number; blank means "no barcode read".
   static String? _cleanTracking(String? raw) {
