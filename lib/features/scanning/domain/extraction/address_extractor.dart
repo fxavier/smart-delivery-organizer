@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/utils/address_normalizer.dart';
+import 'floor_extractor.dart';
 import 'label_layout.dart';
 import 'postal_code_extractor.dart';
 
@@ -13,14 +14,25 @@ class StreetAddress extends Equatable {
     this.buildingNumber,
     this.entrance,
     this.remainder = '',
+    this.ambiguousNumber = false,
   });
   final String street;
   final String? buildingNumber;
   final String? entrance;
   final String remainder;
 
+  /// The door number might be a floor ('Rua X 2 Dto') or text after it is
+  /// left unexplained ('Rua X 10 3 A'): door number and floor need review.
+  final bool ambiguousNumber;
+
   @override
-  List<Object?> get props => [street, buildingNumber, entrance, remainder];
+  List<Object?> get props => [
+    street,
+    buildingNumber,
+    entrance,
+    remainder,
+    ambiguousNumber,
+  ];
 }
 
 /// The street line chosen on a label; [line] indexes the input lines.
@@ -41,6 +53,7 @@ class AddressExtractor {
   const AddressExtractor();
 
   static const _n = AddressNormalizer();
+  static const _floors = FloorExtractor();
 
   static final _streetType = RegExp(
     r'^(?:rua|r\.|r|avenida|avda\.?|av\.?|travessa|trav\.?|tv\.?|largo|lgo\.?|'
@@ -52,7 +65,8 @@ class AddressExtractor {
   // Optional 'n.º' marker, then a number, range or number+letter.
   static final _door = RegExp(
     r'(?<=^|[\s,])(?:n\.?\s*[º°o]\.?\s*|nr\.?\s*|n\.\s*|lote\s+|lt\.\s*)?'
-    r'(\d{1,5}(?:\s*-\s*\d{1,5})?[A-Za-z]?)(?=$|[\s,;])',
+    r'(\d{1,5}(?:\s*-\s*\d{1,5})?(?:[A-Za-z]|\s[A-Za-z](?=$|[\s,;]))?)'
+    r'(?=$|[\s,;])',
     caseSensitive: false,
   );
   static final _noNumber = RegExp(
@@ -162,12 +176,25 @@ class AddressExtractor {
     final ent = _entrance.firstMatch(rest);
     final remainder =
         ent == null ? rest : rest.replaceRange(ent.start, ent.end, ' ');
+    final cleaned = _clean(remainder);
     return StreetAddress(
       street: street,
       buildingNumber: number,
       entrance: entrance(rest),
-      remainder: _clean(remainder),
+      remainder: cleaned,
+      ambiguousNumber: number != null && _ambiguous(cleaned),
     );
+  }
+
+  /// The door number may really be a floor ('2 Dto'), or the text after it
+  /// holds numbers/letters that no floor rule explains ('10 3 A').
+  bool _ambiguous(String remainder) {
+    final tokens =
+        remainder.split(RegExp(r'[\s,;]+')).where((t) => t.isNotEmpty).toList();
+    if (tokens.isEmpty) return false;
+    if (_floors.isSideWord(tokens.first)) return true;
+    if (_floors.extract(remainder).floor != null) return false;
+    return tokens.any((t) => RegExp(r'^(?:\d+|[A-Za-z])$').hasMatch(t));
   }
 
   static String _clean(String s) => s

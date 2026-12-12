@@ -199,4 +199,19 @@ void main() {
     expect(r.rawText, raw);
     expect(r.recipientName, 'Ana Exemplo');
   });
+
+  test('door number that may be a floor requires review', () {
+    for (final street in ['Rua Teste 2 Dto', 'Rua Teste 10 3 A']) {
+      final text = 'Ana Exemplo\n$street\n1000-001 Lisboa';
+      final r = x.extract(OcrResult(fullText: text, blocks: const []));
+      expect(
+        [for (final w in r.warnings) (w.field, w.kind)],
+        [
+          (ExtractionField.buildingNumber, WarningKind.ambiguous),
+          (ExtractionField.floor, WarningKind.ambiguous),
+        ],
+        reason: street,
+      );
+    }
+  });
 }

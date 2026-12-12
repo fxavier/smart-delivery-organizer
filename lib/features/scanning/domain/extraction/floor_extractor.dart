@@ -59,6 +59,9 @@ class FloorExtractor {
     r'\b\d{1,2}\s+(?:ORD\s+|ANDAR\s+)([A-Z])\b',
   );
 
+  /// Whether [word] is an apartment side ('Esq', 'Dto.', 'Frente', 'Trás').
+  bool isSideWord(String word) => _sides.containsKey(_n.text(word));
+
   FloorInfo extract(String text) {
     final t = _prepare(text);
     return FloorInfo(floor: _floor(t), apartment: _apartment(t));

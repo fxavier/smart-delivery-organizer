@@ -46,6 +46,36 @@ void main() {
       expect(r?.remainder, '3º Esq');
     });
 
+    test('a lone letter right after the door number is part of it', () {
+      expect(a.parse('Rua Teste 100 A')?.buildingNumber, '100A');
+      final r = a.parse('Rua Teste 100 A, 2º Esq');
+      expect((r?.buildingNumber, r?.remainder), ('100A', '2º Esq'));
+      expect(r?.ambiguousNumber, isFalse);
+    });
+
+    test('a door number that may be a floor is flagged ambiguous', () {
+      final r = a.parse('Rua Teste 2 Dto');
+      expect((r?.buildingNumber, r?.ambiguousNumber), ('2', true));
+      expect(a.parse('Rua Teste 5 Esquerdo')?.ambiguousNumber, isTrue);
+    });
+
+    test('unexplained numbers or letters after the door are flagged', () {
+      expect(a.parse('Rua Teste 10 3 A')?.ambiguousNumber, isTrue);
+      expect(a.parse('Rua Teste 10, 2')?.ambiguousNumber, isTrue);
+    });
+
+    test('recognised floor text after the door is not ambiguous', () {
+      for (final line in [
+        'Rua Teste 100 2 Dto',
+        'Rua Teste 100 3º Esq',
+        'Rua Teste 100 R/C',
+        'Rua Teste 100',
+        'Rua Teste 12-14 1 andar',
+      ]) {
+        expect(a.parse(line)?.ambiguousNumber, isFalse, reason: line);
+      }
+    });
+
     test('entrance is split out of the remainder', () {
       final r = a.parse('Rua Exemplo 10, Entrada A, 2 Dto');
       expect(r?.entrance, 'Entrada A');

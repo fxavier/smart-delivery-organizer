@@ -22,6 +22,8 @@ class ParcelDataExtractor {
   static const lowConfidence = 0.6;
 
   static const _ambiguousAddress = 'Morada ambígua — confirme';
+  static const _ambiguousDoorOrFloor =
+      'Número de porta ou andar ambíguo — confirme';
   static const _missing = {
     ExtractionField.recipientName: 'Destinatário não encontrado',
     ExtractionField.street: 'Rua não encontrada',
@@ -90,6 +92,18 @@ class ParcelDataExtractor {
             WarningKind.ambiguous,
             _ambiguousAddress,
           ),
+        if (street?.address.ambiguousNumber ?? false) ...const [
+          ExtractionWarning(
+            ExtractionField.buildingNumber,
+            WarningKind.ambiguous,
+            _ambiguousDoorOrFloor,
+          ),
+          ExtractionWarning(
+            ExtractionField.floor,
+            WarningKind.ambiguous,
+            _ambiguousDoorOrFloor,
+          ),
+        ],
         if (name.ambiguous)
           const ExtractionWarning(
             ExtractionField.recipientName,
