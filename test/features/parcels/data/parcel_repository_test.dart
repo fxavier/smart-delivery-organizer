@@ -207,7 +207,9 @@ void main() {
     test('fails with NotFoundException for an unknown parcel', () {
       expect(
         parcels.updateDetails('missing', draft()),
-        throwsA(isA<NotFoundException>()),
+        throwsA(
+          isA<NotFoundException>().having((e) => e.what, 'what', 'encomenda'),
+        ),
       );
     });
   });
@@ -227,7 +229,9 @@ void main() {
     test('fails with NotFoundException for an unknown parcel', () {
       expect(
         parcels.updateStatus('missing', ParcelStatus.delivered),
-        throwsA(isA<NotFoundException>()),
+        throwsA(
+          isA<NotFoundException>().having((e) => e.what, 'what', 'encomenda'),
+        ),
       );
     });
   });
@@ -252,11 +256,15 @@ void main() {
 
       await expectLater(
         parcels.reassignBuilding('missing', a.buildingId),
-        throwsA(isA<NotFoundException>()),
+        throwsA(
+          isA<NotFoundException>().having((e) => e.what, 'what', 'encomenda'),
+        ),
       );
       await expectLater(
         parcels.reassignBuilding(a.id, 'missing'),
-        throwsA(isA<NotFoundException>()),
+        throwsA(
+          isA<NotFoundException>().having((e) => e.what, 'what', 'prédio'),
+        ),
       );
       expect((await parcels.getById(a.id))!.buildingId, a.buildingId);
     });

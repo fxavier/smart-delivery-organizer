@@ -73,7 +73,7 @@ class DeliveryBatchRepositoryImpl implements DeliveryBatchRepository {
   Future<void> setActive(String batchId) => guardDb(
     () => _db.transaction(() async {
       if (await _batchRow(batchId).getSingleOrNull() == null) {
-        throw NotFoundException('lote $batchId');
+        throw const NotFoundException('lote');
       }
       await _writeActive(batchId);
     }),

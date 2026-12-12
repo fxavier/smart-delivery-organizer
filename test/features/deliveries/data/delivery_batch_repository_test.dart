@@ -60,7 +60,10 @@ void main() {
   });
 
   test('activating an unknown batch fails with NotFoundException', () {
-    expect(batches.setActive('missing'), throwsA(isA<NotFoundException>()));
+    expect(
+      batches.setActive('missing'),
+      throwsA(isA<NotFoundException>().having((e) => e.what, 'what', 'lote')),
+    );
   });
 
   group('delete', () {

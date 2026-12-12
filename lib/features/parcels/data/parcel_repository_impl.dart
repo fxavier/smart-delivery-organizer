@@ -124,7 +124,7 @@ class ParcelRepositoryImpl implements ParcelRepository {
         final building =
             await (_db.select(_db.buildings)
               ..where((b) => b.id.equals(buildingId))).getSingleOrNull();
-        if (building == null) throw NotFoundException('prédio $buildingId');
+        if (building == null) throw const NotFoundException('prédio');
       }
       await _updateOne(
         parcelId,
@@ -138,12 +138,12 @@ class ParcelRepositoryImpl implements ParcelRepository {
       guardDb(() async {
         final count = await (_db.update(_db.parcels)
           ..where((p) => p.id.equals(id))).write(changes);
-        if (count == 0) throw NotFoundException('encomenda $id');
+        if (count == 0) throw const NotFoundException('encomenda');
       });
 
   Future<void> _requireParcel(String id) async {
     if (await _byId(id).getSingleOrNull() == null) {
-      throw NotFoundException('encomenda $id');
+      throw const NotFoundException('encomenda');
     }
   }
 
