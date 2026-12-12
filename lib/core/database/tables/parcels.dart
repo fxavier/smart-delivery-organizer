@@ -9,7 +9,6 @@ import 'delivery_batches.dart';
 @DataClassName('ParcelRow')
 @TableIndex(name: 'parcels_batch_id_idx', columns: {#batchId})
 @TableIndex(name: 'parcels_building_id_idx', columns: {#buildingId})
-@TableIndex(name: 'parcels_status_idx', columns: {#status})
 class Parcels extends Table {
   TextColumn get id => text()();
   TextColumn get trackingNumber => text().nullable().unique()();

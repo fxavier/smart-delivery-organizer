@@ -2375,10 +2375,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'parcels_building_id_idx',
     'CREATE INDEX parcels_building_id_idx ON parcels (building_id)',
   );
-  late final Index parcelsStatusIdx = Index(
-    'parcels_status_idx',
-    'CREATE INDEX parcels_status_idx ON parcels (status)',
-  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2391,7 +2387,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     appSettings,
     parcelsBatchIdIdx,
     parcelsBuildingIdIdx,
-    parcelsStatusIdx,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([

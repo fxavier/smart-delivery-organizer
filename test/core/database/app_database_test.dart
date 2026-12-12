@@ -36,14 +36,12 @@ void main() {
   });
 
   test('creates the parcel indexes', () async {
+    final indexes = await names('index');
     expect(
-      await names('index'),
-      containsAll([
-        'parcels_batch_id_idx',
-        'parcels_building_id_idx',
-        'parcels_status_idx',
-      ]),
+      indexes,
+      containsAll(['parcels_batch_id_idx', 'parcels_building_id_idx']),
     );
+    expect(indexes, isNot(contains('parcels_status_idx')));
   });
 
   test('enforces foreign keys on open', () async {
