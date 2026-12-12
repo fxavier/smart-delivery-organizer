@@ -11,5 +11,5 @@
 - **Building key** — normalised street | number | postal code | city [| entrance]. Null when incomplete → never auto-merged.
 - **Floor (canonical)** — `CAVE`, `CAVEn`, `RC`, `LOJA`, `SOBRELOJA`, `1`, `2`…; null = *Piso desconhecido*.
 - **Apartment** — door on a floor (`ESQ`, `DTO`, `FRENTE`, `TRAS`, `A`…). Same floor, different apartments → same floor group.
-- **Delivery batch** — a daily delivery session; exactly one is *active*.
+- **Delivery batch** — a daily delivery session; when any batch exists exactly one is *active* (deleting it promotes the newest remaining).
 - **Scan log** — audit row per scan attempt (success, duplicate, failure). No address data.
