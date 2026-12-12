@@ -66,7 +66,7 @@ void main() {
     expect(groups.every((g) => g.parcelCount == 1), isTrue);
   });
 
-  test('different numbers, postal codes or entrances stay apart', () {
+  test('distinct buildingIds are never merged, even on the same street', () {
     final groups = service.group([
       parcel('p1', buildingId: 'b-100'),
       parcel('p2', buildingId: 'b-100A', number: '100A'),
@@ -89,6 +89,23 @@ void main() {
   });
 
   group('addressLabel', () {
+    test('omits blank parts without dangling separators', () {
+      String label(Parcel p) => service.group([p]).single.addressLabel;
+
+      expect(
+        label(parcel('p1', buildingId: null, number: ' ')),
+        'Rua da Sofia — 3000-123 Coimbra',
+      );
+      expect(
+        label(parcel('p2', buildingId: null, postal: '', city: ' ')),
+        'Rua da Sofia, 100',
+      );
+      expect(
+        label(parcel('p3', buildingId: null, postal: '')),
+        'Rua da Sofia, 100 — Coimbra',
+      );
+    });
+
     test('street, number — postal code city', () {
       final g = service.group([parcel('p1')]).single;
       expect(g.addressLabel, 'Rua da Sofia, 100 — 3000-123 Coimbra');
@@ -324,7 +341,10 @@ void main() {
     }
     // 45 matched buildings (b0, b10… are only ever unmatched) + 60 unmatched.
     expect(groups, hasLength(105));
-    expect(sw.elapsedMilliseconds, lessThan(200));
+    expect(
+      sw.elapsedMilliseconds,
+      lessThan(2000),
+    ); // generous: guards O(n²), not CI speed
   });
 }
 

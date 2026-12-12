@@ -12,7 +12,7 @@ class DeliveryGroupingService {
   List<BuildingGroup> group(List<Parcel> parcels) {
     final byKey = <String, List<Parcel>>{};
     for (final p in parcels) {
-      byKey.putIfAbsent(_buildingKey(p), () => []).add(p);
+      byKey.putIfAbsent(_groupKey(p), () => []).add(p);
     }
     final buildings = [
       for (final MapEntry(:key, :value) in byKey.entries)
@@ -25,7 +25,7 @@ class DeliveryGroupingService {
 
   /// buildingId is trusted as-is (manual reassignment must win); parcels
   /// without one are never merged.
-  static String _buildingKey(Parcel p) => p.buildingId ?? 'parcel:${p.id}';
+  static String _groupKey(Parcel p) => p.buildingId ?? 'parcel:${p.id}';
 
   /// [sorted] must already be in stable parcel order.
   static BuildingGroup _building(String key, List<Parcel> sorted) =>
@@ -39,7 +39,7 @@ class DeliveryGroupingService {
   static _AddressOrder _addressOrder(BuildingGroup b) {
     final p = b.floors.first.parcels.first;
     final number = _n.buildingNumber(p.buildingNumber);
-    final m = number == null ? null : RegExp(r'^(\d*)(.*)$').firstMatch(number);
+    final m = number == null ? null : _numberParts.firstMatch(number);
     return _AddressOrder([
       _n.street(p.street),
       int.tryParse(m?[1] ?? '') ?? (1 << 30), // no number (s/n) → last
@@ -58,8 +58,15 @@ class DeliveryGroupingService {
       _ when _n.text(entrance).startsWith('ENTRADA') => ', $entrance',
       _ => ', Entrada $entrance',
     };
-    return '${p.street.trim()}, ${p.buildingNumber.trim()}$door'
-        ' — ${p.postalCode.trim()} ${p.city.trim()}';
+    final place = [
+      p.street.trim(),
+      p.buildingNumber.trim(),
+    ].where((s) => s.isNotEmpty).join(', ');
+    final area = [
+      p.postalCode.trim(),
+      p.city.trim(),
+    ].where((s) => s.isNotEmpty).join(' ');
+    return area.isEmpty ? '$place$door' : '$place$door — $area';
   }
 
   static List<FloorGroup> _floors(List<Parcel> sorted) {
@@ -101,6 +108,7 @@ class DeliveryGroupingService {
   }
 
   static final _chunk = RegExp(r'\d+|\D+');
+  static final _numberParts = RegExp(r'^(\d*)(.*)$');
 
   /// Natural order: digit runs compare numerically ('2' < '10').
   static int _compareNatural(String a, String b) {
