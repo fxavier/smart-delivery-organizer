@@ -25,12 +25,14 @@ const supportedBarcodeFormats = <BarcodeFormat>[
 /// explicitly (autoStart off) so the camera can be handed over to the label
 /// camera; app lifecycle is handled by the screen, not the widget.
 class MobileScannerBarcodeCamera implements BarcodeCamera {
-  MobileScannerBarcodeCamera()
-    : controller = MobileScannerController(
-        autoStart: false,
-        detectionSpeed: DetectionSpeed.noDuplicates,
-        formats: supportedBarcodeFormats,
-      );
+  MobileScannerBarcodeCamera({MobileScannerController? controller})
+    : controller =
+          controller ??
+          MobileScannerController(
+            autoStart: false,
+            detectionSpeed: DetectionSpeed.noDuplicates,
+            formats: supportedBarcodeFormats,
+          );
 
   final MobileScannerController controller;
 
@@ -41,12 +43,15 @@ class MobileScannerBarcodeCamera implements BarcodeCamera {
           .where((b) => b != null)
           .cast<DetectedBarcode>();
 
-  /// No-op while a start is already in progress (e.g. the app resumes while
-  /// the permission prompt of the first start is still open); that start
-  /// reports its own outcome.
+  /// The start in flight, if any. A second [start] joins it; [stop] waits
+  /// for it so a stop can never overtake a start on the platform.
+  Future<void>? _starting;
+
   @override
-  Future<void> start() async {
-    if (controller.value.isStarting) return;
+  Future<void> start() =>
+      _starting ??= _start().whenComplete(() => _starting = null);
+
+  Future<void> _start() async {
     try {
       await controller.start();
     } on MobileScannerException catch (e) {
@@ -58,7 +63,17 @@ class MobileScannerBarcodeCamera implements BarcodeCamera {
   }
 
   @override
-  Future<void> stop() => controller.stop();
+  Future<void> stop() async {
+    final starting = _starting;
+    if (starting != null) {
+      try {
+        await starting;
+      } on Object {
+        // The starter reports its own failure; we only need it finished.
+      }
+    }
+    await controller.stop();
+  }
 
   /// No-op until the camera is initialised (the controller throws then).
   @override
