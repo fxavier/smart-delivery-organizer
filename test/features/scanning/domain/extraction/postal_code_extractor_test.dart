@@ -36,6 +36,14 @@ void main() {
       expect(p.matchLine('Ana Exemplo'), isNull);
     });
 
+    test('space-separated digits that belong to a phone are not codes', () {
+      expect(p.matchLine('Tel 21 1234 567'), isNull);
+      expect(p.matchLine('Telemóvel: 9123 456'), isNull);
+      expect(p.matchLine('Contacto 21 1234 567'), isNull);
+      expect(p.matchLine('1234 567 89'), isNull);
+      expect(p.matchLine('Tlm 1000-001 Lisboa')?.code, '1000-001');
+    });
+
     test('code with no locality yields a null city', () {
       expect(p.matchLine('1000-001'), const PostalCodeMatch('1000-001', null));
     });

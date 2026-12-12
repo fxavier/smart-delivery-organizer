@@ -38,8 +38,14 @@ class PostalCodeExtractor {
     r'(?<![0-9A-Za-z])([0-9O]{4})(\s?[-–—]\s?|\s)([0-9O]{3})(?![0-9A-Za-z])',
   );
 
+  static final _phoneMarker = RegExp(
+    r'\b(?:tel|telef|telefone|tlm|tlf|telem[oó]vel|phone|contacto)\b',
+    caseSensitive: false,
+  );
+
   PostalCodeMatch? matchLine(String line) {
     for (final m in _candidate.allMatches(line)) {
+      if (_looksLikePhone(line, m)) continue;
       final code = _read(m);
       if (code == null) continue;
       final city = line
@@ -84,6 +90,15 @@ class PostalCodeExtractor {
     }
     final pick = _largest(pool, blockAreas) ?? pool.last;
     return PostalCodeResult(match: pick.$2, line: pick.$1, ambiguous: true);
+  }
+
+  /// A space-separated 4+3 is only trusted away from phone markers and
+  /// other digit groups ('Tel 21 1234 567').
+  static bool _looksLikePhone(String line, RegExpMatch m) {
+    if (m.group(2)!.trim().isNotEmpty) return false;
+    return _phoneMarker.hasMatch(line) ||
+        RegExp(r'\d\s*$').hasMatch(line.substring(0, m.start)) ||
+        RegExp(r'^\s*\d').hasMatch(line.substring(m.end));
   }
 
   /// Only 'O'→'0' is repaired, and only when the code is written with a dash
