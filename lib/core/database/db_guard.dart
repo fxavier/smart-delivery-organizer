@@ -39,5 +39,18 @@ AppException translateDbError(Exception e, {String? trackingNumber}) {
       cause.message.contains('parcels.tracking_number')) {
     return DuplicateTrackingNumberException(trackingNumber);
   }
-  return DatabaseException(cause.toString());
+  return DatabaseException(_safeDetail(cause));
 }
+
+/// Diagnostic text without SQL or bound parameters: those carry recipient
+/// names and addresses (`SqliteException.toString()` includes both).
+String _safeDetail(Object cause) => switch (cause) {
+  SqliteException(
+    :final extendedResultCode,
+    :final operation,
+    :final message,
+  ) =>
+    'sqlite $extendedResultCode${operation == null ? '' : ' ($operation)'}: '
+        '$message',
+  _ => cause.runtimeType.toString(),
+};

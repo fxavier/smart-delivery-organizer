@@ -130,6 +130,27 @@ void main() {
     });
   });
 
+  test('a failed save never leaks parcel data into the error', () async {
+    final d = draft();
+    final error = await parcels
+        .create(d, batchId: 'no-such-batch')
+        .then<Object?>((_) => null, onError: (Object e) => e);
+
+    expect(error, isA<DatabaseException>());
+    final detail = (error! as DatabaseException).detail ?? '';
+    for (final value in [
+      d.trackingNumber!,
+      d.recipientName,
+      d.street,
+      d.postalCode,
+      d.city,
+      'no-such-batch',
+    ]) {
+      expect(detail, isNot(contains(value)));
+    }
+    expect(error.toString(), isNot(contains(d.recipientName)));
+  });
+
   group('updateDetails', () {
     test('replaces fields and keeps status, batch and scan time', () async {
       final saved = await parcels.create(draft(), batchId: batchId);
