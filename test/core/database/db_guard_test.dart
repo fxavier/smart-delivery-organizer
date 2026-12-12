@@ -24,12 +24,12 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<int> insertParcel(String id) => db
+  Future<int> insertParcel(String id, {String tracking = 'PT1'}) => db
       .into(db.parcels)
       .insert(
         ParcelsCompanion.insert(
           id: id,
-          trackingNumber: const Value('PT1'),
+          trackingNumber: Value(tracking),
           recipientName: 'x',
           street: 'x',
           buildingNumber: '1',
@@ -90,6 +90,15 @@ void main() {
     expect(
       guardDbStream(Stream<int>.error(StateError('Ana Silva'))),
       emitsError(isA<DatabaseException>()),
+    );
+  });
+
+  test('the UNIQUE tracking constraint ignores letter case', () async {
+    await insertParcel('p1');
+
+    expect(
+      guardDb(() => insertParcel('p2', tracking: 'pt1'), trackingNumber: 'pt1'),
+      throwsA(isA<DuplicateTrackingNumberException>()),
     );
   });
 }

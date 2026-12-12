@@ -79,6 +79,16 @@ void main() {
       );
     });
 
+    test('detects duplicates regardless of letter case', () async {
+      final saved = await parcels.create(draft(), batchId: batchId);
+
+      await expectLater(
+        parcels.create(draft(tracking: 'pt123'), batchId: batchId),
+        throwsA(isA<DuplicateTrackingNumberException>()),
+      );
+      expect(await parcels.findByTrackingNumber('pT123'), saved);
+    });
+
     test('treats blank tracking numbers as absent, never duplicates', () async {
       final a = await parcels.create(draft(tracking: '  '), batchId: batchId);
       final b = await parcels.create(draft(tracking: null), batchId: batchId);

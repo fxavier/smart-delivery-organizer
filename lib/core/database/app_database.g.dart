@@ -828,7 +828,7 @@ class $ParcelsTable extends Parcels with TableInfo<$ParcelsTable, ParcelRow> {
     true,
     type: DriftSqlType.string,
     requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+    $customConstraints: 'UNIQUE COLLATE NOCASE',
   );
   static const VerificationMeta _barcodeFormatMeta = const VerificationMeta(
     'barcodeFormat',
@@ -1233,6 +1233,9 @@ class $ParcelsTable extends Parcels with TableInfo<$ParcelsTable, ParcelRow> {
 
 class ParcelRow extends DataClass implements Insertable<ParcelRow> {
   final String id;
+
+  /// Case-insensitive: 'pt123' and 'PT123' are the same parcel, both for
+  /// the UNIQUE constraint and for `=` comparisons on this column.
   final String? trackingNumber;
   final String? barcodeFormat;
   final String recipientName;

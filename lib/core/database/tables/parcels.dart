@@ -4,14 +4,17 @@ import '../../../features/parcels/domain/parcel.dart';
 import 'buildings.dart';
 import 'delivery_batches.dart';
 
-/// One physical package. `tracking_number` is UNIQUE but nullable
-/// (SQLite allows many NULLs). `status` is stored as the enum name.
+/// One physical package. `tracking_number` is UNIQUE (case-insensitive) but
+/// nullable (SQLite allows many NULLs). `status` is stored as the enum name.
 @DataClassName('ParcelRow')
 @TableIndex(name: 'parcels_batch_id_idx', columns: {#batchId})
 @TableIndex(name: 'parcels_building_id_idx', columns: {#buildingId})
 class Parcels extends Table {
   TextColumn get id => text()();
-  TextColumn get trackingNumber => text().nullable().unique()();
+  /// Case-insensitive: 'pt123' and 'PT123' are the same parcel, both for
+  /// the UNIQUE constraint and for `=` comparisons on this column.
+  TextColumn get trackingNumber =>
+      text().nullable().customConstraint('UNIQUE COLLATE NOCASE')();
   TextColumn get barcodeFormat => text().nullable()();
   TextColumn get recipientName => text()();
   TextColumn get street => text()();
