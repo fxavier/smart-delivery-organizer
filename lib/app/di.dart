@@ -21,10 +21,15 @@ final getIt = GetIt.instance;
 /// Registers production dependencies. Everything is local: no network.
 /// [database] lets tests swap in an in-memory database.
 Future<void> configureDependencies({AppDatabase? database}) async {
-  final positions = StreetPositions.parse(
-    streetsTsv: await rootBundle.loadString('assets/geo/coimbra_streets.tsv'),
-    placesTsv: await rootBundle.loadString('assets/geo/coimbra_places.tsv'),
-  );
+  // Proximity order is optional: without the tables, streets stay in
+  // alphabetical order and the app still starts.
+  var positions = StreetPositions.empty;
+  try {
+    positions = StreetPositions.parse(
+      streetsTsv: await rootBundle.loadString('assets/geo/coimbra_streets.tsv'),
+      placesTsv: await rootBundle.loadString('assets/geo/coimbra_places.tsv'),
+    );
+  } on Object catch (_) {}
   getIt
     ..registerSingleton<AppDatabase>(
       database ?? AppDatabase(),

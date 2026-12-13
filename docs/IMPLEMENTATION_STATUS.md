@@ -52,7 +52,7 @@ Test counts are not tracked here; run `flutter test`.
       600-parcel test
 - [x] Areas: Bairro (or postal zone) → Street → Building → Floor
 - [x] Streets ordered by proximity inside each area, offline, for Coimbra
-      district only (OpenStreetMap; 7 343 streets, 1 744 localities). Other
+      district only (OpenStreetMap; 7 300 streets, 1 213 localities). Other
       districts keep the alphabetical order. Straight-line distance, not
       road distance. Coverage not yet checked against real labels.
 

@@ -42,9 +42,17 @@ class StreetPositions {
     required String streetsTsv,
     required String placesTsv,
   }) {
-    final places = <String, String>{};
+    final places = <String, String?>{};
     for (final cols in _rows(placesTsv)) {
-      if (cols.length >= 2) places[_n.city(cols[0])] = _n.city(cols[1]);
+      if (cols.length < 2) continue;
+      final place = _n.city(cols[0]);
+      final municipality = _n.city(cols[1]);
+      // Spellings that only differ in accents/case ('Covêlo', 'Covelo') in
+      // two municipalities: the label cannot tell them apart.
+      places[place] =
+          places.containsKey(place) && places[place] != municipality
+              ? null
+              : municipality;
     }
     final streets = <String, GeoPoint?>{};
     for (final cols in _rows(streetsTsv)) {
@@ -66,8 +74,8 @@ class StreetPositions {
 
   final Map<String, GeoPoint?> _streets;
 
-  /// Normalised locality → normalised municipality.
-  final Map<String, String> _places;
+  /// Normalised locality → normalised municipality; null when ambiguous.
+  final Map<String, String?> _places;
 
   /// Streets that can be located.
   int get length => _streets.values.nonNulls.length;

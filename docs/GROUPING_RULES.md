@@ -64,9 +64,14 @@ the order never depends on input order. Without positions
 (`StreetPositions.empty`) the order is alphabetical.
 
 Data: `assets/geo/coimbra_streets.tsv` (municipality, street, lat, lon; only
-streets whose name is unique in their municipality) and
-`assets/geo/coimbra_places.tsv` (locality → municipality, from parish and
-place names). Both are built by `tool/geo/build_coimbra_streets.py` from the
+streets whose name, across all named ways including tracks and footpaths, is
+one cluster no wider than 2 km in its municipality) and
+`assets/geo/coimbra_places.tsv` (locality → municipality, from municipality,
+parish and place names; a name also used outside the district or in two
+municipalities, after normalisation, is left out). The app treats two
+localities that normalise alike in different municipalities as unknown.
+Streets of the `Sem bairro` area are never located: that area has no city in
+its key, so one street card may mix localities. Both are built by `tool/geo/build_coimbra_streets.py` from the
 Geofabrik Portugal extract. Data © OpenStreetMap contributors, ODbL.
 
 ## 1. Which parcels share a building

@@ -18,6 +18,10 @@ const places = '''place\tmunicipality
 Coimbra\tCoimbra
 Lousã\tLousã
 Souselas\tCoimbra
+Covêlo\tCoimbra
+Covelo\tLousã
+Torres\tCoimbra
+TORRES\tCoimbra
 ''';
 
 void main() {
@@ -54,6 +58,17 @@ void main() {
       expect(positions.locate('Rua Inexistente', 'Coimbra'), isNull);
       expect(positions.locate('Rua da Sofia', 'Lisboa'), isNull);
       expect(positions.locate('', ''), isNull);
+    });
+
+    test('localities equal after normalisation in two municipalities → null '
+        '(review 3)', () {
+      // 'Rua de Aveiro' exists in both municipalities: any pick is a guess.
+      expect(positions.locate('Rua de Aveiro', 'Covelo'), isNull);
+      expect(positions.locate('Rua de Aveiro', 'Covêlo'), isNull);
+    });
+
+    test('the same locality written twice for one municipality is kept', () {
+      expect(positions.locate('Rua da Sofia', 'Torres'), isNotNull);
     });
 
     test('names equal after normalisation but far apart → null', () {

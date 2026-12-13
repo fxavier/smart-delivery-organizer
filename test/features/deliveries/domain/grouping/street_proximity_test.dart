@@ -70,6 +70,17 @@ void main() {
     expect(streets(areas), ['Rua Norte', 'Rua Sul']);
   });
 
+  test('"Sem bairro" streets are never located: they may mix localities '
+      '(review 4)', () {
+    final areas = service.groupByArea([
+      parcel('1', buildingId: 'a', street: 'Rua Sul', postal: ''),
+      parcel('2', buildingId: 'b', street: 'Rua Norte', postal: ''),
+      parcel('3', buildingId: 'c', street: 'Rua Alfa', postal: ''),
+    ]);
+    expect(areas.single.kind, AreaKind.unknown);
+    expect(streets(areas), ['Rua Alfa', 'Rua Norte', 'Rua Sul']);
+  });
+
   test('without positions the order stays alphabetical', () {
     final areas = const DeliveryGroupingService().groupByArea([
       parcel('1', buildingId: 'a', street: 'Rua Sul'),

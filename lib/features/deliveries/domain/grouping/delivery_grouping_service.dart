@@ -110,10 +110,15 @@ class DeliveryGroupingService {
           name: key.substring(0, key.lastIndexOf('|')),
           zone: key.substring(key.lastIndexOf('|') + 1),
           buildings: value,
-          position: positions.locate(
-            value.first.floors.first.parcels.first.street,
-            value.first.floors.first.parcels.first.city,
-          ),
+          // 'Sem bairro' streets are keyed without a city, so one card may
+          // mix localities: no position rather than a wrong one.
+          position:
+              a.kind == AreaKind.unknown
+                  ? null
+                  : positions.locate(
+                    value.first.floors.first.parcels.first.street,
+                    value.first.floors.first.parcels.first.city,
+                  ),
         ),
     ]..sort(_StreetDraft.byName);
     final perName = <String, int>{};
