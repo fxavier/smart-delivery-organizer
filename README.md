@@ -82,6 +82,15 @@ flutter build apk --debug
 flutter build ios --no-codesign
 ```
 
+Street positions for Coimbra district (`assets/geo/*.tsv`) are committed. To
+rebuild them from a newer OpenStreetMap extract (needs `pip install osmium
+shapely`):
+
+```bash
+curl -LO https://download.geofabrik.de/europe/portugal-latest.osm.pbf
+python3 tool/geo/build_coimbra_streets.py portugal-latest.osm.pbf
+```
+
 The generated `lib/core/database/app_database.g.dart` is committed. Run
 `build_runner` only after you change a table or the database class.
 

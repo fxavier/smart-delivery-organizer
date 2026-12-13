@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 
 import '../core/database/app_database.dart';
@@ -5,6 +6,7 @@ import '../features/buildings/data/building_repository_impl.dart';
 import '../features/buildings/domain/building_repository.dart';
 import '../features/deliveries/data/delivery_batch_repository_impl.dart';
 import '../features/deliveries/domain/delivery_batch_repository.dart';
+import '../features/deliveries/domain/geo/street_positions.dart';
 import '../features/deliveries/domain/grouping/delivery_grouping_service.dart';
 import '../features/parcels/data/parcel_repository_impl.dart';
 import '../features/parcels/domain/parcel_repository.dart';
@@ -19,6 +21,10 @@ final getIt = GetIt.instance;
 /// Registers production dependencies. Everything is local: no network.
 /// [database] lets tests swap in an in-memory database.
 Future<void> configureDependencies({AppDatabase? database}) async {
+  final positions = StreetPositions.parse(
+    streetsTsv: await rootBundle.loadString('assets/geo/coimbra_streets.tsv'),
+    placesTsv: await rootBundle.loadString('assets/geo/coimbra_places.tsv'),
+  );
   getIt
     ..registerSingleton<AppDatabase>(
       database ?? AppDatabase(),
@@ -36,7 +42,7 @@ Future<void> configureDependencies({AppDatabase? database}) async {
     ..registerLazySingleton<ScanLogRepository>(
       () => ScanLogRepositoryImpl(getIt()),
     )
-    ..registerLazySingleton(() => const DeliveryGroupingService())
+    ..registerLazySingleton(() => DeliveryGroupingService(positions: positions))
     ..registerLazySingleton(() => const ParcelDataExtractor())
     ..registerLazySingleton<OcrService>(
       MlKitOcrService.new,

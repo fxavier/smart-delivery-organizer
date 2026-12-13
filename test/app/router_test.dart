@@ -68,7 +68,11 @@ void main() {
     expect(getIt<BuildingRepository>(), isNotNull);
     expect(getIt<DeliveryBatchRepository>(), isNotNull);
     expect(getIt<ScanLogRepository>(), isNotNull);
-    expect(getIt<DeliveryGroupingService>(), isNotNull);
+    // The bundled Coimbra street tables are loaded for proximity order.
+    expect(
+      getIt<DeliveryGroupingService>().positions.length,
+      greaterThan(7000),
+    );
     expect(getIt<ParcelDataExtractor>(), isNotNull);
     expect(getIt<OcrService>(), isNotNull);
   });

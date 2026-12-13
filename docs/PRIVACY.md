@@ -78,7 +78,9 @@ device identifiers.
 ## 5. Third-party libraries and network
 
 The app's own code has no network calls. `di.dart` registers only local
-services. However:
+services. Street positions come from tables bundled in the app
+(`assets/geo/`, © OpenStreetMap contributors, ODbL): addresses are looked up
+on the phone and never sent anywhere. However:
 
 - The main `AndroidManifest.xml` requests `CAMERA` and removes (with
   `tools:node="remove"`) the permissions that libraries would otherwise merge

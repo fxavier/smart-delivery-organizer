@@ -50,7 +50,24 @@ Within an area, buildings are grouped by normalised street (`Rua da Sofia` =
 `R. Sofia`) and postal zone. A street that appears in two zones of one area
 gets two cards, labelled with the zone (`Rua da Sofia · 1100`). Order: areas
 by kind (bairros, then postal zones, then `Sem bairro`), then by label;
-streets by normalised name, then zone; buildings by door number (section 4).
+streets in walking order (below); buildings by door number (section 4).
+
+**Walking order of streets.** `DeliveryGroupingService(positions:)` takes
+offline street positions (`StreetPositions`, Coimbra district, from
+OpenStreetMap). A street is located by its name and the label's locality: the
+locality is mapped to its municipality (`Souselas` → Coimbra), then the
+street is looked up there. Streets with a position come first: the
+northernmost, then always the nearest one not yet visited (straight-line
+distance; not road distance and not an optimal route). Streets without a
+position follow, by normalised name then zone. Ties are broken by name, so
+the order never depends on input order. Without positions
+(`StreetPositions.empty`) the order is alphabetical.
+
+Data: `assets/geo/coimbra_streets.tsv` (municipality, street, lat, lon; only
+streets whose name is unique in their municipality) and
+`assets/geo/coimbra_places.tsv` (locality → municipality, from parish and
+place names). Both are built by `tool/geo/build_coimbra_streets.py` from the
+Geofabrik Portugal extract. Data © OpenStreetMap contributors, ODbL.
 
 ## 1. Which parcels share a building
 

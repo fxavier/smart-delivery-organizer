@@ -1,4 +1,5 @@
 import '../../../../core/utils/address_normalizer.dart';
+import '../geo/street_positions.dart';
 import '../../../parcels/domain/floor.dart';
 import '../../../parcels/domain/parcel.dart';
 import 'delivery_group.dart';
@@ -6,7 +7,12 @@ import 'delivery_group.dart';
 /// Groups a batch's parcels into Area (bairro) → Street → Building → Floor →
 /// Parcel. Pure Dart.
 class DeliveryGroupingService {
-  const DeliveryGroupingService();
+  const DeliveryGroupingService({this.positions = StreetPositions.empty});
+
+  /// Offline street positions; streets found there are ordered by
+  /// proximity inside each area. [StreetPositions.empty] keeps the
+  /// alphabetical order.
+  final StreetPositions positions;
 
   static const _n = AddressNormalizer();
 
@@ -91,30 +97,31 @@ class DeliveryGroupingService {
     );
   }
 
-  /// Street cards of an area, by name then postal zone (no zone last). A
+  /// Street cards of an area. Streets with a known position come first, in
+  /// walking order: the northernmost, then always the nearest not yet
+  /// visited. The rest follow by name, then postal zone (no zone last). A
   /// street name that appears in two zones of the area gets the zone in its
   /// label.
-  static List<StreetGroup> _streets(_AreaDraft a) {
+  List<StreetGroup> _streets(_AreaDraft a) {
     final streets = [
       for (final MapEntry(:key, :value) in a.streets.entries)
-        (
+        _StreetDraft(
           key: key,
           name: key.substring(0, key.lastIndexOf('|')),
           zone: key.substring(key.lastIndexOf('|') + 1),
           buildings: value,
+          position: positions.locate(
+            value.first.floors.first.parcels.first.street,
+            value.first.floors.first.parcels.first.city,
+          ),
         ),
-    ]..sort((x, y) {
-      final c = x.name.compareTo(y.name);
-      if (c != 0) return c;
-      if (x.zone.isEmpty != y.zone.isEmpty) return x.zone.isEmpty ? 1 : -1;
-      return x.zone.compareTo(y.zone);
-    });
+    ]..sort(_StreetDraft.byName);
     final perName = <String, int>{};
     for (final s in streets) {
       perName[s.name] = (perName[s.name] ?? 0) + 1;
     }
     return [
-      for (final s in streets)
+      for (final s in _walkingOrder(streets))
         StreetGroup(
           key: '${a.key}|${s.key}',
           label:
@@ -124,6 +131,38 @@ class DeliveryGroupingService {
                   : _streetLabel(s.buildings.first),
           buildings: s.buildings, // already in door-number order
         ),
+    ];
+  }
+
+  /// [byName] must already be sorted by name: it breaks every tie, so the
+  /// order never depends on input order.
+  // ponytail: nearest-neighbour is O(k²) per area and not an optimal route;
+  // fine for the few dozen streets of one bairro.
+  static List<_StreetDraft> _walkingOrder(List<_StreetDraft> byName) {
+    final todo = [
+      for (final s in byName)
+        if (s.position != null) s,
+    ];
+    final route = <_StreetDraft>[];
+    if (todo.isNotEmpty) {
+      var current = todo.reduce(
+        (a, b) => b.position!.lat > a.position!.lat ? b : a,
+      );
+      while (true) {
+        route.add(current);
+        todo.remove(current);
+        if (todo.isEmpty) break;
+        final from = current.position!;
+        current = todo.reduce(
+          (a, b) =>
+              from.metresTo(b.position!) < from.metresTo(a.position!) ? b : a,
+        );
+      }
+    }
+    return [
+      ...route,
+      for (final s in byName)
+        if (s.position == null) s,
     ];
   }
 
@@ -303,4 +342,28 @@ class _AreaDraft {
 
   /// Normalised street | postal zone → buildings, in door-number order.
   final streets = <String, List<BuildingGroup>>{};
+}
+
+class _StreetDraft {
+  const _StreetDraft({
+    required this.key,
+    required this.name,
+    required this.zone,
+    required this.buildings,
+    required this.position,
+  });
+
+  final String key;
+  final String name;
+  final String zone;
+  final List<BuildingGroup> buildings;
+  final GeoPoint? position;
+
+  /// By normalised name, then postal zone (no zone last).
+  static int byName(_StreetDraft x, _StreetDraft y) {
+    final c = x.name.compareTo(y.name);
+    if (c != 0) return c;
+    if (x.zone.isEmpty != y.zone.isEmpty) return x.zone.isEmpty ? 1 : -1;
+    return x.zone.compareTo(y.zone);
+  }
 }

@@ -44,6 +44,15 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => Navigator.pushNamed(context, Routes.batches),
           ),
           const Divider(),
+          const ListTile(
+            leading: Icon(Icons.map_outlined),
+            title: Text('Posição das ruas (distrito de Coimbra)'),
+            subtitle: Text(
+              'Usada para ordenar as ruas por proximidade, sem internet. '
+              'Dados © OpenStreetMap contributors, licença ODbL.',
+            ),
+          ),
+          const Divider(),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
