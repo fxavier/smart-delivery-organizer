@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../app/di.dart';
 import '../../../app/router.dart';
 import '../../../core/widgets/date_format.dart';
+import '../../../app/theme.dart';
+import 'app_intro.dart';
 import 'dashboard_cubit.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -47,20 +49,11 @@ class DashboardScreen extends StatelessWidget {
         DashboardReady(:final batch, :final summary) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.local_shipping_outlined),
-                title: Text(batch.name),
-                subtitle: Text(
-                  'Lote ativo · ${formatDate(batch.deliveryDate)}',
-                ),
-                trailing: TextButton(
-                  onPressed: () => Navigator.pushNamed(context, Routes.batches),
-                  child: const Text('Lotes'),
-                ),
-              ),
+            _ActiveBatchBanner(
+              name: batch.name,
+              date: formatDate(batch.deliveryDate),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             _StatsGrid(summary: summary),
             const SizedBox(height: 16),
             FilledButton.tonalIcon(
@@ -74,6 +67,8 @@ class DashboardScreen extends StatelessWidget {
               icon: const Icon(Icons.history),
               label: const Text('Lotes'),
             ),
+            const SizedBox(height: 16),
+            const HowItWorks(),
           ],
         ),
       },
@@ -86,29 +81,117 @@ class _NoBatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.inventory_2_outlined, size: 56),
-            const SizedBox(height: 12),
-            Text('Sem lote ativo', style: text.titleLarge),
-            const SizedBox(height: 8),
-            const Text(
-              'Crie o lote de entregas do dia para começar a digitalizar encomendas.',
-              textAlign: TextAlign.center,
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const WelcomeBanner(),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: scheme.primaryContainer,
+                      foregroundColor: scheme.onPrimaryContainer,
+                      child: const Icon(Icons.inventory_2_outlined),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Sem lote ativo',
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'Crie o lote de entregas do dia para começar a digitalizar '
+                  'encomendas.',
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed:
+                        () => Navigator.pushNamed(context, Routes.batches),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Criar lote'),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: () => Navigator.pushNamed(context, Routes.batches),
-              icon: const Icon(Icons.add),
-              label: const Text('Criar lote'),
-            ),
-          ],
+          ),
         ),
+        const SizedBox(height: 16),
+        const HowItWorks(initiallyExpanded: true),
+      ],
+    );
+  }
+}
+
+/// The active batch, shown on the brand banner.
+class _ActiveBatchBanner extends StatelessWidget {
+  const _ActiveBatchBanner({required this.name, required this.date});
+
+  final String name;
+  final String date;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return BrandBanner(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'LOTE ATIVO',
+                  style: text.labelMedium?.copyWith(
+                    color: Colors.white70,
+                    letterSpacing: 1.4,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  name,
+                  style: text.titleLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    const Icon(Icons.event, size: 16),
+                    const SizedBox(width: 4),
+                    Text(date, style: const TextStyle(color: Colors.white)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          FilledButton.tonal(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: brandOrange,
+              minimumSize: const Size(0, 44),
+            ),
+            onPressed: () => Navigator.pushNamed(context, Routes.batches),
+            child: const Text('Trocar'),
+          ),
+        ],
       ),
     );
   }
