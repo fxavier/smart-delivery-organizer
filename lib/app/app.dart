@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'router.dart';
+import 'theme.dart';
 
 class SmartDeliveryApp extends StatelessWidget {
   const SmartDeliveryApp({super.key});
@@ -11,10 +12,7 @@ class SmartDeliveryApp extends StatelessWidget {
     return MaterialApp(
       title: 'Smart Delivery Organizer',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorSchemeSeed: const Color(0xFF1B5E7A),
-      ),
+      theme: buildAppTheme(),
       locale: const Locale('pt', 'PT'),
       supportedLocales: const [Locale('pt', 'PT')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
