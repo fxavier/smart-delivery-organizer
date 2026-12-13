@@ -219,6 +219,7 @@ class ParcelDetailsScreen extends StatelessWidget {
             children: [
               row('Morada', '${p.street} ${p.buildingNumber}'),
               row('Código postal e localidade', '${p.postalCode} ${p.city}'),
+              row('Bairro', p.neighbourhood),
               row('Piso', floorLabel(p.floor)),
               row('Porta / Lado', p.apartment),
               row('Entrada', p.entrance),

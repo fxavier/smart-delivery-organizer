@@ -44,6 +44,7 @@ class _ParcelFormState extends State<ParcelForm> {
       ParcelField.floor: TextEditingController(text: d.floor),
       ParcelField.apartment: TextEditingController(text: d.apartment),
       ParcelField.entrance: TextEditingController(text: d.entrance),
+      ParcelField.neighbourhood: TextEditingController(text: d.neighbourhood),
     };
   }
 
@@ -78,6 +79,7 @@ class _ParcelFormState extends State<ParcelForm> {
         floor: _optional(ParcelField.floor)?.toUpperCase(),
         apartment: _optional(ParcelField.apartment),
         entrance: _optional(ParcelField.entrance),
+        neighbourhood: _optional(ParcelField.neighbourhood),
         requiresReview: requiresReview ?? cubit.state.draft.requiresReview,
       ),
     );
@@ -161,6 +163,11 @@ class _ParcelFormState extends State<ParcelForm> {
           ],
         ),
         field(ParcelField.city, 'Localidade *'),
+        field(
+          ParcelField.neighbourhood,
+          'Bairro / Urbanização',
+          hint: 'Ex.: Bairro Alto — agrupa as ruas próximas',
+        ),
         field(
           ParcelField.floor,
           'Piso',

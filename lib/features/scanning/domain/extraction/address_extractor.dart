@@ -80,6 +80,48 @@ class AddressExtractor {
 
   bool isStreetLine(String line) => streetTypeAt(line.trim()) != null;
 
+  // 'Bairro X', 'Bº X', 'B.º X' at the start of a comma-separated part. The
+  // name starts with a letter or is a date ('25 de Abril', '1º de Maio'):
+  // 'Bº 3' is a door number, not a bairro.
+  static final _bairro = RegExp(
+    r'^(?:bairro|b\.?\s*[º°])\s+((?:\p{L}|\d{1,2}\s*[º°ª]?\s+de\s).*)$',
+    caseSensitive: false,
+    unicode: true,
+  );
+  // Where the bairro name ends: a lot/door marker standing alone ('Lote 5',
+  // 'Lt. 5', 'n.º 3', 'nr 3') or a number. Markers need a following space,
+  // digit or end, so 'Nossa', 'Norte', 'Ltda' stay in the name.
+  static final _bairroTail = RegExp(
+    r'\s+(?:(?:lote|lt\.?|nr\.?|n\.?\s*[º°]\.?|n\.?o\.)(?=[\s\d]|$)|\d)',
+    caseSensitive: false,
+  );
+
+  /// Splits a comma part that starts with a bairro into its name (display
+  /// form, 'Bairro …') and the text after it ('Lote 5 2º Esq'); null when
+  /// [part] is not a bairro.
+  (String, String)? _splitBairro(String part) {
+    final m = _bairro.firstMatch(part.trim());
+    if (m == null) return null;
+    final rest = m.group(1)!;
+    final tail = _bairroTail.firstMatch(rest);
+    final name = _clean(tail == null ? rest : rest.substring(0, tail.start));
+    if (name.isEmpty) return null;
+    return ('Bairro $name', tail == null ? '' : rest.substring(tail.start));
+  }
+
+  /// The bairro named in [line] in display form ('Bairro da Boavista'), or
+  /// null. Abbreviations become 'Bairro'; lot and door details are dropped.
+  String? neighbourhood(String line) {
+    for (final part in line.split(',')) {
+      if (_splitBairro(part) case (final name, _)) return name;
+    }
+    return null;
+  }
+
+  /// Whether [line] starts with a bairro ('Bairro Alto, Lote 5').
+  bool isNeighbourhoodLine(String line) =>
+      _splitBairro(line.split(',').first) != null;
+
   static const _postal = PostalCodeExtractor();
 
   /// How far above the postal line the street may sit (name, street, extra
@@ -127,8 +169,13 @@ class AddressExtractor {
 
   /// Null when [line] does not start with a street type.
   StreetAddress? parse(String line) {
-    final text = line.trim();
-    if (!isStreetLine(text)) return null;
+    final trimmed = line.trim();
+    if (!isStreetLine(trimmed)) return null;
+    // A bairro after the street ('Rua A 10, Bairro B 2º Esq') is not
+    // door/floor text; what follows its name is kept.
+    final text = [
+      for (final part in trimmed.split(',')) _splitBairro(part)?.$2 ?? part,
+    ].join(',');
     final door = _doorMatch(text);
     if (door == null) {
       final sn = _noNumber.firstMatch(text);

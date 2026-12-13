@@ -56,7 +56,7 @@ class DeliveryGroupsScreen extends StatelessWidget {
                 onChanged: cubit.search,
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Pesquisar destinatário, n.º de seguimento ou rua',
+                  hintText: 'Pesquisar destinatário, n.º, rua ou bairro',
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -91,7 +91,7 @@ class DeliveryGroupsScreen extends StatelessWidget {
                         padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
                         itemCount: state.groups.length,
                         itemBuilder:
-                            (_, i) => _BuildingCard(group: state.groups[i]),
+                            (_, i) => _AreaSection(area: state.groups[i]),
                       ),
             ),
           ],
@@ -115,49 +115,164 @@ class DeliveryGroupsScreen extends StatelessWidget {
   );
 }
 
-class _BuildingCard extends StatelessWidget {
-  const _BuildingCard({required this.group});
+String _count(int n, String one, String many) => n == 1 ? '1 $one' : '$n $many';
 
-  final BuildingGroup group;
+/// Bairro (or postal zone) header followed by its street cards.
+class _AreaSection extends StatelessWidget {
+  const _AreaSection({required this.area});
+
+  final AreaGroup area;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final count = group.parcelCount;
+    final icon = switch (area.kind) {
+      AreaKind.neighbourhood => Icons.holiday_village_outlined,
+      AreaKind.postalZone => Icons.markunread_mailbox_outlined,
+      AreaKind.unknown => Icons.help_outline,
+    };
+    final facts = [
+      if (area.city.isNotEmpty) area.city,
+      _count(area.streets.length, 'rua', 'ruas'),
+      _count(area.parcelCount, 'encomenda', 'encomendas'),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                  child: Icon(icon, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        area.label,
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        facts,
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (area.hasReview) const ReviewBadge(),
+              ],
+            ),
+          ),
+          for (final street in area.streets) _StreetCard(street: street),
+        ],
+      ),
+    );
+  }
+}
+
+/// One street, collapsible; inside, its buildings in door-number order.
+class _StreetCard extends StatelessWidget {
+  const _StreetCard({required this.street});
+
+  final StreetGroup street;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 4),
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
-        key: PageStorageKey(group.key),
-        leading: Icon(
-          group.buildingId == null ? Icons.help_outline : Icons.apartment,
-        ),
-        title: Text(group.addressLabel),
+        key: PageStorageKey(street.key),
+        shape: const Border(),
+        leading: Icon(Icons.signpost_outlined, color: scheme.primary),
+        title: Text(street.label),
         subtitle: Row(
           children: [
-            Text(count == 1 ? '1 encomenda' : '$count encomendas'),
-            if (group.buildingId == null) ...[
-              const SizedBox(width: 8),
-              const Text('· sem prédio'),
-            ],
-            if (group.hasReview) ...[
+            Text(
+              '${_count(street.buildings.length, 'prédio', 'prédios')} · '
+              '${_count(street.parcelCount, 'encomenda', 'encomendas')}',
+            ),
+            if (street.hasReview) ...[
               const SizedBox(width: 8),
               const ReviewBadge(),
             ],
           ],
         ),
-        children: [
-          for (final floor in group.floors) ...[
-            Container(
-              width: double.infinity,
-              color: Theme.of(context).colorScheme.surfaceContainerHigh,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Text(floor.label, style: text.labelLarge),
-            ),
-            for (final p in floor.parcels) _ParcelRow(parcel: p),
-          ],
-        ],
+        children: [for (final b in street.buildings) _BuildingBlock(group: b)],
       ),
+    );
+  }
+}
+
+/// A building inside a street: door number, then floors and parcels.
+class _BuildingBlock extends StatelessWidget {
+  const _BuildingBlock({required this.group});
+
+  final BuildingGroup group;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final first = group.floors.first.parcels.first;
+    final number = first.buildingNumber.trim();
+    final title = [
+      number.isEmpty ? 'Sem número' : 'N.º $number',
+      if (first.entrance?.trim().isNotEmpty ?? false) first.entrance!.trim(),
+    ].join(' · ');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          color: scheme.primaryContainer.withValues(alpha: 0.5),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(
+            children: [
+              Icon(
+                group.buildingId == null ? Icons.help_outline : Icons.apartment,
+                size: 20,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                group.buildingId == null
+                    ? 'sem prédio'
+                    : _count(group.parcelCount, 'encomenda', 'encomendas'),
+                style: text.labelMedium,
+              ),
+            ],
+          ),
+        ),
+        for (final floor in group.floors) ...[
+          Container(
+            width: double.infinity,
+            color: scheme.surfaceContainerHigh,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+            child: Text(floor.label, style: text.labelLarge),
+          ),
+          for (final p in floor.parcels) _ParcelRow(parcel: p),
+        ],
+      ],
     );
   }
 }

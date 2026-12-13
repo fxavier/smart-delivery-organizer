@@ -26,6 +26,7 @@ One physical package.
 | `floor` | Canonical floor (below); null = *Piso desconhecido* |
 | `apartment` | Door on the floor: `ESQ`, `DTO`, `FRENTE`, `TRAS`, a literal id (`A`, `3B`), or both when the courier typed one and the floor text held another (`B ESQ`) |
 | `entrance` | E.g. `Entrada A`, `Bloco B` |
+| `neighbourhood` | Bairro (`Bairro Alto`), optional. Read from a `Bairro …` / `Bº …` line of the label or typed. Groups nearby streets (see GROUPING_RULES §0) |
 | `status` | `ParcelStatus` (below) |
 | `scannedAt` | Time the parcel was saved |
 | `requiresReview` | The data was ambiguous or uncertain. The parcel stays visibly flagged |

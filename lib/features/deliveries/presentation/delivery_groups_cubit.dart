@@ -26,8 +26,9 @@ class DeliveryGroupsState extends Equatable {
 
   final GroupsStatus status;
 
-  /// Groups of the parcels that match [query] and [statusFilter].
-  final List<BuildingGroup> groups;
+  /// Areas (bairro → rua → prédio → piso) of the parcels that match
+  /// [query] and [statusFilter].
+  final List<AreaGroup> groups;
 
   /// Parcels in the active batch before filtering.
   final int totalParcels;
@@ -46,7 +47,7 @@ class DeliveryGroupsState extends Equatable {
   ];
 }
 
-/// Active batch parcels grouped Building → Floor → Parcel, with search.
+/// Active batch parcels grouped Bairro → Rua → Prédio → Piso, with search.
 class DeliveryGroupsCubit extends Cubit<DeliveryGroupsState> {
   DeliveryGroupsCubit({
     required DeliveryBatchRepository batches,
@@ -119,11 +120,15 @@ class DeliveryGroupsCubit extends Cubit<DeliveryGroupsState> {
         (q.isEmpty ||
             _n.text(p.recipientName).contains(q) ||
             _n.text(p.trackingNumber ?? '').contains(q) ||
-            _n.text(p.street).contains(q));
+            _n.text(p.street).contains(q) ||
+            _n.text(p.neighbourhood ?? '').contains(q));
     emit(
       DeliveryGroupsState(
         status: GroupsStatus.ready,
-        groups: _grouping.group(_parcels.where(matches).toList()),
+        groups: _grouping.groupByArea(
+          _parcels.where(matches).toList(),
+          batch: _parcels,
+        ),
         totalParcels: _parcels.length,
         query: query,
         statusFilter: status,

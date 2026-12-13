@@ -1,17 +1,56 @@
 # Grouping rules
 
-`DeliveryGroupingService.group(List<Parcel>)`
+`DeliveryGroupingService.groupByArea(List<Parcel>)`
 (`lib/features/deliveries/domain/grouping/delivery_grouping_service.dart`)
-turns the active batch's parcels into **Building → Floor → Parcel**. It is pure
-Dart with no I/O. `DeliveryGroupsCubit` calls it every time the batch's
-parcels, the search text or the status filter change.
+turns the active batch's parcels into **Area (bairro) → Street → Building →
+Floor → Parcel**. It builds on `group(List<Parcel>)`, which produces the
+Building → Floor → Parcel part. Both are pure Dart with no I/O.
+`DeliveryGroupsCubit` calls `groupByArea` every time the batch's parcels, the
+search text or the status filter change.
 
 Output types (`delivery_group.dart`):
+
+- `AreaGroup`: `key`, `kind` (`neighbourhood`, `postalZone`, `unknown`),
+  `label`, `city`, `streets`, plus `parcelCount`, `buildingCount` and
+  `hasReview`.
+- `StreetGroup`: `key`, `label` (street as printed), `buildings` (in
+  door-number order), plus `parcelCount` and `hasReview`.
 
 - `BuildingGroup`: `key`, `buildingId` (null when unmatched),
   `addressLabel`, `floors`, plus `parcelCount` and `hasReview` (true if any
   parcel requires review).
 - `FloorGroup`: `floor` (canonical or null), `label`, `parcels`.
+
+## 0. Areas and streets
+
+A building is never split: its area is decided once, from its parcels.
+
+1. **Bairro.** The first non-blank `neighbourhood` among the building's
+   parcels, in floor order (typed by the courier or read from the label). If
+   a building's parcels name different bairros, the first one wins and no
+   review flag is raised: the courier sees the building under that bairro.
+2. **Bairro known for the street.** Otherwise, the bairro that the batch
+   gives for the same street, 4-digit postal zone and city, **only when every
+   parcel there that names a bairro names the same one**. Conflicting
+   bairros on a street infer nothing. Inference uses the whole batch, not
+   just the parcels left after search or status filtering, so filtering
+   never moves a parcel to another area. "Nearby addresses" means the same
+   street: no map or GPS is used.
+3. **Postal zone.** Otherwise, the first 4 digits of a valid postal code plus
+   the city: label `Zona postal 1100`.
+4. **Sem bairro.** No bairro and no valid postal code.
+
+Bairro matching ignores case, accents, a leading `Bairro` / `Bº` and a
+leading `da`/`de`/`do`/`das`/`dos`: `Bairro da Boavista`, `bº boavista` and
+`Boavista` are the same area. The label is the spelling that starts with
+`Bairro `, ties broken alphabetically, so it never depends on input order.
+The same bairro name in another city is another area.
+
+Within an area, buildings are grouped by normalised street (`Rua da Sofia` =
+`R. Sofia`) and postal zone. A street that appears in two zones of one area
+gets two cards, labelled with the zone (`Rua da Sofia · 1100`). Order: areas
+by kind (bairros, then postal zones, then `Sem bairro`), then by label;
+streets by normalised name, then zone; buildings by door number (section 4).
 
 ## 1. Which parcels share a building
 
@@ -82,7 +121,7 @@ This is an address order, not a route. The app does not optimise routes.
 `DeliveryGroupsCubit` filters before grouping:
 
 - search text, case- and diacritic-insensitive, matched against recipient
-  name, tracking number and street;
+  name, tracking number, street and bairro;
 - optional status filter (one `ParcelStatus`).
 
 Groups therefore contain only matching parcels. The unfiltered total is used

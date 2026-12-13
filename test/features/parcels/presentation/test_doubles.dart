@@ -43,6 +43,7 @@ Parcel parcel(
   String recipientName = 'Ana Silva',
   String? trackingNumber,
   String? floor = '2',
+  String? neighbourhood,
 }) => Parcel(
   id: id,
   trackingNumber: trackingNumber ?? 'TN-$id',
@@ -53,6 +54,7 @@ Parcel parcel(
   city: 'Coimbra',
   floor: floor,
   apartment: 'ESQ',
+  neighbourhood: neighbourhood,
   status: status,
   scannedAt: DateTime(2026, 12, 12, 9),
   requiresReview: requiresReview,

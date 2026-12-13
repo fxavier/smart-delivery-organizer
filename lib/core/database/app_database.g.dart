@@ -922,6 +922,17 @@ class $ParcelsTable extends Parcels with TableInfo<$ParcelsTable, ParcelRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _neighbourhoodMeta = const VerificationMeta(
+    'neighbourhood',
+  );
+  @override
+  late final GeneratedColumn<String> neighbourhood = GeneratedColumn<String>(
+    'neighbourhood',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<ParcelStatus, String> status =
       GeneratedColumn<String>(
@@ -998,6 +1009,7 @@ class $ParcelsTable extends Parcels with TableInfo<$ParcelsTable, ParcelRow> {
     floor,
     apartment,
     entrance,
+    neighbourhood,
     status,
     scannedAt,
     requiresReview,
@@ -1103,6 +1115,15 @@ class $ParcelsTable extends Parcels with TableInfo<$ParcelsTable, ParcelRow> {
         entrance.isAcceptableOrUnknown(data['entrance']!, _entranceMeta),
       );
     }
+    if (data.containsKey('neighbourhood')) {
+      context.handle(
+        _neighbourhoodMeta,
+        neighbourhood.isAcceptableOrUnknown(
+          data['neighbourhood']!,
+          _neighbourhoodMeta,
+        ),
+      );
+    }
     if (data.containsKey('scanned_at')) {
       context.handle(
         _scannedAtMeta,
@@ -1193,6 +1214,10 @@ class $ParcelsTable extends Parcels with TableInfo<$ParcelsTable, ParcelRow> {
         DriftSqlType.string,
         data['${effectivePrefix}entrance'],
       ),
+      neighbourhood: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}neighbourhood'],
+      ),
       status: $ParcelsTable.$converterstatus.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -1245,6 +1270,7 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
   final String? floor;
   final String? apartment;
   final String? entrance;
+  final String? neighbourhood;
   final ParcelStatus status;
   final DateTime scannedAt;
   final bool requiresReview;
@@ -1262,6 +1288,7 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
     this.floor,
     this.apartment,
     this.entrance,
+    this.neighbourhood,
     required this.status,
     required this.scannedAt,
     required this.requiresReview,
@@ -1291,6 +1318,9 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
     }
     if (!nullToAbsent || entrance != null) {
       map['entrance'] = Variable<String>(entrance);
+    }
+    if (!nullToAbsent || neighbourhood != null) {
+      map['neighbourhood'] = Variable<String>(neighbourhood);
     }
     {
       map['status'] = Variable<String>(
@@ -1332,6 +1362,10 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
           entrance == null && nullToAbsent
               ? const Value.absent()
               : Value(entrance),
+      neighbourhood:
+          neighbourhood == null && nullToAbsent
+              ? const Value.absent()
+              : Value(neighbourhood),
       status: Value(status),
       scannedAt: Value(scannedAt),
       requiresReview: Value(requiresReview),
@@ -1360,6 +1394,7 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
       floor: serializer.fromJson<String?>(json['floor']),
       apartment: serializer.fromJson<String?>(json['apartment']),
       entrance: serializer.fromJson<String?>(json['entrance']),
+      neighbourhood: serializer.fromJson<String?>(json['neighbourhood']),
       status: $ParcelsTable.$converterstatus.fromJson(
         serializer.fromJson<String>(json['status']),
       ),
@@ -1384,6 +1419,7 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
       'floor': serializer.toJson<String?>(floor),
       'apartment': serializer.toJson<String?>(apartment),
       'entrance': serializer.toJson<String?>(entrance),
+      'neighbourhood': serializer.toJson<String?>(neighbourhood),
       'status': serializer.toJson<String>(
         $ParcelsTable.$converterstatus.toJson(status),
       ),
@@ -1406,6 +1442,7 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
     Value<String?> floor = const Value.absent(),
     Value<String?> apartment = const Value.absent(),
     Value<String?> entrance = const Value.absent(),
+    Value<String?> neighbourhood = const Value.absent(),
     ParcelStatus? status,
     DateTime? scannedAt,
     bool? requiresReview,
@@ -1425,6 +1462,8 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
     floor: floor.present ? floor.value : this.floor,
     apartment: apartment.present ? apartment.value : this.apartment,
     entrance: entrance.present ? entrance.value : this.entrance,
+    neighbourhood:
+        neighbourhood.present ? neighbourhood.value : this.neighbourhood,
     status: status ?? this.status,
     scannedAt: scannedAt ?? this.scannedAt,
     requiresReview: requiresReview ?? this.requiresReview,
@@ -1457,6 +1496,10 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
       floor: data.floor.present ? data.floor.value : this.floor,
       apartment: data.apartment.present ? data.apartment.value : this.apartment,
       entrance: data.entrance.present ? data.entrance.value : this.entrance,
+      neighbourhood:
+          data.neighbourhood.present
+              ? data.neighbourhood.value
+              : this.neighbourhood,
       status: data.status.present ? data.status.value : this.status,
       scannedAt: data.scannedAt.present ? data.scannedAt.value : this.scannedAt,
       requiresReview:
@@ -1483,6 +1526,7 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
           ..write('floor: $floor, ')
           ..write('apartment: $apartment, ')
           ..write('entrance: $entrance, ')
+          ..write('neighbourhood: $neighbourhood, ')
           ..write('status: $status, ')
           ..write('scannedAt: $scannedAt, ')
           ..write('requiresReview: $requiresReview, ')
@@ -1505,6 +1549,7 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
     floor,
     apartment,
     entrance,
+    neighbourhood,
     status,
     scannedAt,
     requiresReview,
@@ -1526,6 +1571,7 @@ class ParcelRow extends DataClass implements Insertable<ParcelRow> {
           other.floor == this.floor &&
           other.apartment == this.apartment &&
           other.entrance == this.entrance &&
+          other.neighbourhood == this.neighbourhood &&
           other.status == this.status &&
           other.scannedAt == this.scannedAt &&
           other.requiresReview == this.requiresReview &&
@@ -1545,6 +1591,7 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
   final Value<String?> floor;
   final Value<String?> apartment;
   final Value<String?> entrance;
+  final Value<String?> neighbourhood;
   final Value<ParcelStatus> status;
   final Value<DateTime> scannedAt;
   final Value<bool> requiresReview;
@@ -1563,6 +1610,7 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
     this.floor = const Value.absent(),
     this.apartment = const Value.absent(),
     this.entrance = const Value.absent(),
+    this.neighbourhood = const Value.absent(),
     this.status = const Value.absent(),
     this.scannedAt = const Value.absent(),
     this.requiresReview = const Value.absent(),
@@ -1582,6 +1630,7 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
     this.floor = const Value.absent(),
     this.apartment = const Value.absent(),
     this.entrance = const Value.absent(),
+    this.neighbourhood = const Value.absent(),
     required ParcelStatus status,
     required DateTime scannedAt,
     this.requiresReview = const Value.absent(),
@@ -1609,6 +1658,7 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
     Expression<String>? floor,
     Expression<String>? apartment,
     Expression<String>? entrance,
+    Expression<String>? neighbourhood,
     Expression<String>? status,
     Expression<DateTime>? scannedAt,
     Expression<bool>? requiresReview,
@@ -1628,6 +1678,7 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
       if (floor != null) 'floor': floor,
       if (apartment != null) 'apartment': apartment,
       if (entrance != null) 'entrance': entrance,
+      if (neighbourhood != null) 'neighbourhood': neighbourhood,
       if (status != null) 'status': status,
       if (scannedAt != null) 'scanned_at': scannedAt,
       if (requiresReview != null) 'requires_review': requiresReview,
@@ -1649,6 +1700,7 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
     Value<String?>? floor,
     Value<String?>? apartment,
     Value<String?>? entrance,
+    Value<String?>? neighbourhood,
     Value<ParcelStatus>? status,
     Value<DateTime>? scannedAt,
     Value<bool>? requiresReview,
@@ -1668,6 +1720,7 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
       floor: floor ?? this.floor,
       apartment: apartment ?? this.apartment,
       entrance: entrance ?? this.entrance,
+      neighbourhood: neighbourhood ?? this.neighbourhood,
       status: status ?? this.status,
       scannedAt: scannedAt ?? this.scannedAt,
       requiresReview: requiresReview ?? this.requiresReview,
@@ -1713,6 +1766,9 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
     if (entrance.present) {
       map['entrance'] = Variable<String>(entrance.value);
     }
+    if (neighbourhood.present) {
+      map['neighbourhood'] = Variable<String>(neighbourhood.value);
+    }
     if (status.present) {
       map['status'] = Variable<String>(
         $ParcelsTable.$converterstatus.toSql(status.value),
@@ -1750,6 +1806,7 @@ class ParcelsCompanion extends UpdateCompanion<ParcelRow> {
           ..write('floor: $floor, ')
           ..write('apartment: $apartment, ')
           ..write('entrance: $entrance, ')
+          ..write('neighbourhood: $neighbourhood, ')
           ..write('status: $status, ')
           ..write('scannedAt: $scannedAt, ')
           ..write('requiresReview: $requiresReview, ')
@@ -3079,6 +3136,7 @@ typedef $$ParcelsTableCreateCompanionBuilder =
       Value<String?> floor,
       Value<String?> apartment,
       Value<String?> entrance,
+      Value<String?> neighbourhood,
       required ParcelStatus status,
       required DateTime scannedAt,
       Value<bool> requiresReview,
@@ -3099,6 +3157,7 @@ typedef $$ParcelsTableUpdateCompanionBuilder =
       Value<String?> floor,
       Value<String?> apartment,
       Value<String?> entrance,
+      Value<String?> neighbourhood,
       Value<ParcelStatus> status,
       Value<DateTime> scannedAt,
       Value<bool> requiresReview,
@@ -3211,6 +3270,11 @@ class $$ParcelsTableFilterComposer
 
   ColumnFilters<String> get entrance => $composableBuilder(
     column: $table.entrance,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get neighbourhood => $composableBuilder(
+    column: $table.neighbourhood,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3341,6 +3405,11 @@ class $$ParcelsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get neighbourhood => $composableBuilder(
+    column: $table.neighbourhood,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get status => $composableBuilder(
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
@@ -3455,6 +3524,11 @@ class $$ParcelsTableAnnotationComposer
   GeneratedColumn<String> get entrance =>
       $composableBuilder(column: $table.entrance, builder: (column) => column);
 
+  GeneratedColumn<String> get neighbourhood => $composableBuilder(
+    column: $table.neighbourhood,
+    builder: (column) => column,
+  );
+
   GeneratedColumnWithTypeConverter<ParcelStatus, String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
 
@@ -3552,6 +3626,7 @@ class $$ParcelsTableTableManager
                 Value<String?> floor = const Value.absent(),
                 Value<String?> apartment = const Value.absent(),
                 Value<String?> entrance = const Value.absent(),
+                Value<String?> neighbourhood = const Value.absent(),
                 Value<ParcelStatus> status = const Value.absent(),
                 Value<DateTime> scannedAt = const Value.absent(),
                 Value<bool> requiresReview = const Value.absent(),
@@ -3570,6 +3645,7 @@ class $$ParcelsTableTableManager
                 floor: floor,
                 apartment: apartment,
                 entrance: entrance,
+                neighbourhood: neighbourhood,
                 status: status,
                 scannedAt: scannedAt,
                 requiresReview: requiresReview,
@@ -3590,6 +3666,7 @@ class $$ParcelsTableTableManager
                 Value<String?> floor = const Value.absent(),
                 Value<String?> apartment = const Value.absent(),
                 Value<String?> entrance = const Value.absent(),
+                Value<String?> neighbourhood = const Value.absent(),
                 required ParcelStatus status,
                 required DateTime scannedAt,
                 Value<bool> requiresReview = const Value.absent(),
@@ -3608,6 +3685,7 @@ class $$ParcelsTableTableManager
                 floor: floor,
                 apartment: apartment,
                 entrance: entrance,
+                neighbourhood: neighbourhood,
                 status: status,
                 scannedAt: scannedAt,
                 requiresReview: requiresReview,

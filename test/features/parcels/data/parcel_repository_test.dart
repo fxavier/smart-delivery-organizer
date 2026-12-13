@@ -17,6 +17,7 @@ ParcelDraft draft({
   String city = 'Lisboa',
   String? floor = '2',
   String? apartment = 'ESQ',
+  String? neighbourhood,
 }) => ParcelDraft(
   trackingNumber: tracking,
   barcodeFormat: 'code128',
@@ -27,6 +28,7 @@ ParcelDraft draft({
   city: city,
   floor: floor,
   apartment: apartment,
+  neighbourhood: neighbourhood,
 );
 
 void main() {
@@ -59,6 +61,23 @@ void main() {
       expect(saved.scannedAt, DateTime(2026, 3, 2, 8, 0, 1));
       expect(await parcels.getById(saved.id), saved);
       expect(await parcels.findByTrackingNumber('PT123'), saved);
+    });
+
+    test('saves and updates the bairro', () async {
+      final saved = await parcels.create(
+        draft(neighbourhood: 'Bairro Alto'),
+        batchId: batchId,
+      );
+      expect((await parcels.getById(saved.id))!.neighbourhood, 'Bairro Alto');
+
+      await parcels.updateDetails(
+        saved.id,
+        draft(neighbourhood: 'Bairro da Graça'),
+      );
+      expect(
+        (await parcels.getById(saved.id))!.neighbourhood,
+        'Bairro da Graça',
+      );
     });
 
     test('rejects a tracking number already saved', () async {

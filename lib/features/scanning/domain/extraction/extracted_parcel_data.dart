@@ -9,6 +9,7 @@ enum ExtractionField {
   floor,
   apartment,
   entrance,
+  neighbourhood,
 }
 
 enum WarningKind { missing, ambiguous, invalid, lowConfidence }
@@ -37,6 +38,7 @@ class ExtractedParcelData extends Equatable {
     this.floor,
     this.apartment,
     this.entrance,
+    this.neighbourhood,
     this.warnings = const [],
     required this.rawText,
   });
@@ -49,6 +51,7 @@ class ExtractedParcelData extends Equatable {
   final String? floor;
   final String? apartment;
   final String? entrance;
+  final String? neighbourhood;
   final List<ExtractionWarning> warnings;
   final String rawText;
 
@@ -64,6 +67,7 @@ class ExtractedParcelData extends Equatable {
     floor,
     apartment,
     entrance,
+    neighbourhood,
     warnings,
     rawText,
   ];

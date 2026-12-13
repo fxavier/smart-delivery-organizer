@@ -214,4 +214,72 @@ void main() {
       },
     );
   });
+
+  group('neighbourhood', () {
+    test('reads a bairro line in display form', () {
+      expect(a.neighbourhood('Bairro da Boavista'), 'Bairro da Boavista');
+    });
+
+    test('expands the Bº and B.º abbreviations', () {
+      expect(a.neighbourhood('Bº Alto'), 'Bairro Alto');
+      expect(a.neighbourhood('B.º do Rego'), 'Bairro do Rego');
+    });
+
+    test('drops lot and door details', () {
+      expect(
+        a.neighbourhood('Bairro da Boavista, Lote 5'),
+        'Bairro da Boavista',
+      );
+      expect(a.neighbourhood('Bairro Novo 12'), 'Bairro Novo');
+      expect(a.neighbourhood('Bairro Novo Lote 3 2º Dto'), 'Bairro Novo');
+    });
+
+    test('finds a bairro after the street', () {
+      expect(a.neighbourhood('Rua A 10, Bairro Azul'), 'Bairro Azul');
+    });
+
+    test('keeps names starting with N, Lt or Nr (review B2)', () {
+      expect(
+        a.neighbourhood('Bairro de Nossa Senhora'),
+        'Bairro de Nossa Senhora',
+      );
+      expect(a.neighbourhood('Bairro do Norte'), 'Bairro do Norte');
+      expect(a.neighbourhood('Bairro Santo Nome'), 'Bairro Santo Nome');
+      expect(a.neighbourhood('Bairro Alto Novo'), 'Bairro Alto Novo');
+      expect(a.neighbourhood('Bairro Ltda Velha'), 'Bairro Ltda Velha');
+      expect(a.neighbourhood('Bairro Nrb'), 'Bairro Nrb');
+      expect(a.neighbourhood('Bairro Norte n.º 3'), 'Bairro Norte');
+      expect(a.neighbourhood('Bairro Norte Lt. 3'), 'Bairro Norte');
+      expect(a.neighbourhood('Bairro Norte nr 3'), 'Bairro Norte');
+    });
+
+    test('bairros named after a date are read (review 2)', () {
+      expect(a.neighbourhood('Bairro 25 de Abril'), 'Bairro 25 de Abril');
+      expect(a.neighbourhood('Bairro 1º de Maio, Lote 3'), 'Bairro 1º de Maio');
+    });
+
+    test('Bº followed by a number is not a bairro (review M2)', () {
+      expect(a.neighbourhood('Rua A, Bº 3'), isNull);
+      expect(a.isNeighbourhoodLine('Bº 3'), isFalse);
+    });
+
+    test('ignores lines without a bairro', () {
+      expect(a.neighbourhood('Rua do Bairro 10'), isNull);
+      expect(a.neighbourhood('Bairro'), isNull);
+      expect(a.neighbourhood('Ana Bairro Silva'), isNull);
+    });
+
+    test('floor after an inline bairro is kept (review M1)', () {
+      final s = a.parse('Rua A 5, Bairro Y 2º Esq')!;
+      expect((s.street, s.buildingNumber), ('Rua A', '5'));
+      expect(s.remainder, '2º Esq');
+    });
+
+    test('a bairro after the street is not read as door or floor', () {
+      final s = a.parse('Rua A 10 2º Esq, Bairro B')!;
+      expect((s.street, s.buildingNumber), ('Rua A', '10'));
+      expect(s.remainder, '2º Esq');
+      expect(s.ambiguousNumber, isFalse);
+    });
+  });
 }

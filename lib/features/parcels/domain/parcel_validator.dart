@@ -14,6 +14,7 @@ enum ParcelField {
   floor,
   apartment,
   entrance,
+  neighbourhood,
 }
 
 /// Outcome of [ParcelValidator.validate]. [errors] block saving;
@@ -84,5 +85,6 @@ extension ParcelDraftFields on ParcelDraft {
     ParcelField.floor => floor,
     ParcelField.apartment => apartment,
     ParcelField.entrance => entrance,
+    ParcelField.neighbourhood => neighbourhood,
   };
 }

@@ -138,6 +138,7 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
       floor: e?.floor,
       apartment: e?.apartment,
       entrance: e?.entrance,
+      neighbourhood: e?.neighbourhood,
       requiresReview: e?.requiresReview ?? false,
     );
     final warnings = e?.warnings ?? const [];
@@ -187,6 +188,7 @@ class ParcelConfirmationCubit extends Cubit<ParcelConfirmationState> {
     ExtractionField.floor => ParcelField.floor,
     ExtractionField.apartment => ParcelField.apartment,
     ExtractionField.entrance => ParcelField.entrance,
+    ExtractionField.neighbourhood => ParcelField.neighbourhood,
   };
 
   void changed(ParcelDraft draft) {
