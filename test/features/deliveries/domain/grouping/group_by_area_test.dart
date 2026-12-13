@@ -96,6 +96,53 @@ void main() {
     expect(numbers(areas.single.streets.single), ['1', '3']);
   });
 
+  test('conflicting bairros on a street are not inferred (review B1)', () {
+    final input = [
+      parcel('1', buildingId: 'a', number: '1', neighbourhood: 'Bairro X'),
+      parcel('2', buildingId: 'b', number: '3', neighbourhood: 'Bairro Y'),
+      parcel('3', buildingId: 'c', number: '5'),
+    ];
+    final areas = service.groupByArea(input);
+    expect(labels(areas), ['Bairro X', 'Bairro Y', 'Zona postal 3000']);
+    expect(service.groupByArea(input.reversed.toList()), areas);
+  });
+
+  test('spellings of one bairro on a street still infer it', () {
+    final areas = service.groupByArea([
+      parcel('1', buildingId: 'a', number: '1', neighbourhood: 'bº azul'),
+      parcel('2', buildingId: 'b', number: '3', neighbourhood: 'Bairro Azul'),
+      parcel('3', buildingId: 'c', number: '5'),
+    ]);
+    expect(labels(areas), ['Bairro Azul']);
+    expect(areas.single.parcelCount, 3);
+  });
+
+  test('inference can use parcels outside the filtered list (review M3)', () {
+    final known = parcel('1', buildingId: 'a', neighbourhood: 'Bairro Azul');
+    final other = parcel('2', buildingId: 'b', number: '3');
+    final areas = service.groupByArea([other], batch: [known, other]);
+    expect(labels(areas), ['Bairro Azul']);
+  });
+
+  test('"Bairro da Boavista" and "Boavista" match (review M6)', () {
+    final areas = service.groupByArea([
+      parcel('1', buildingId: 'a', neighbourhood: 'Bairro da Boavista'),
+      parcel('2', buildingId: 'b', street: 'Rua Z', neighbourhood: 'Boavista'),
+    ]);
+    expect(labels(areas), ['Bairro da Boavista']);
+  });
+
+  test('one street in two postal zones shows the zone (review M4)', () {
+    final areas = service.groupByArea([
+      parcel('1', buildingId: 'a', postal: '1100-001', neighbourhood: 'B Q'),
+      parcel('2', buildingId: 'b', postal: '1170-001', neighbourhood: 'B Q'),
+    ]);
+    expect(streets(areas.single), [
+      'Rua da Sofia · 1100',
+      'Rua da Sofia · 1170',
+    ]);
+  });
+
   test('the street bairro is not borrowed across postal zones', () {
     final areas = service.groupByArea([
       parcel('1', buildingId: 'x', neighbourhood: 'Bairro Azul'),

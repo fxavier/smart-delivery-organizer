@@ -11,16 +11,29 @@ class DeliveryGroupingService {
   static const _n = AddressNormalizer();
 
   /// Area → Street → Building. A building is never split: its area comes
-  /// from the first of its parcels with a bairro. Without one, the bairro
-  /// another parcel in this batch gives for the same street (and postal
-  /// zone) is used; otherwise the 4-digit postal zone; otherwise 'Sem
-  /// bairro'.
-  List<AreaGroup> groupByArea(List<Parcel> parcels) {
+  /// from the first of its parcels (floor order) with a bairro. Without one,
+  /// the bairro the [batch] gives for the same street, postal zone and city
+  /// is used, but only when all of them agree; otherwise the 4-digit postal
+  /// zone; otherwise 'Sem bairro'.
+  ///
+  /// [batch] is every parcel of the batch (defaults to [parcels]): pass it
+  /// when [parcels] is filtered, so a search does not move parcels between
+  /// areas.
+  List<AreaGroup> groupByArea(List<Parcel> parcels, {List<Parcel>? batch}) {
     final buildings = group(parcels);
-    final streetBairro = <String, String>{};
-    for (final p in parcels) {
+    // Street → bairro key → spellings seen.
+    final streetBairros = <String, Map<String, Set<String>>>{};
+    for (final p in batch ?? parcels) {
       final b = p.neighbourhood?.trim() ?? '';
-      if (b.isNotEmpty) streetBairro.putIfAbsent(_streetKey(p), () => b);
+      if (b.isEmpty) continue;
+      streetBairros
+          .putIfAbsent(_streetKey(p), () => {})
+          .putIfAbsent(_bairroKey(b), () => {})
+          .add(b);
+    }
+    String? inferred(Parcel p) {
+      final found = streetBairros[_streetKey(p)];
+      return found?.length == 1 ? _bestSpelling(found!.values.single) : null;
     }
 
     final areas = <String, _AreaDraft>{};
@@ -32,7 +45,7 @@ class DeliveryGroupingService {
               .map((p) => p.neighbourhood?.trim() ?? '')
               .where((s) => s.isNotEmpty)
               .firstOrNull ??
-          streetBairro[_streetKey(first)];
+          inferred(first);
       final zone = _zone(first.postalCode);
       final city = first.city.trim();
       final (kind, key, label) = switch ((bairro, zone)) {
@@ -50,16 +63,12 @@ class DeliveryGroupingService {
       };
       final area = areas.putIfAbsent(
         key,
-        () =>
-            _AreaDraft(key, kind, label, kind == AreaKind.unknown ? '' : city),
+        () => _AreaDraft(key, kind, kind == AreaKind.unknown ? '' : city),
       );
-      // Prefer the full spelling ('Bairro Alto') over 'bº alto' / 'Alto'.
-      if (kind == AreaKind.neighbourhood &&
-          !area.label.startsWith('Bairro ') &&
-          label.startsWith('Bairro ')) {
-        area.label = label;
-      }
-      area.streets.putIfAbsent(_n.street(first.street), () => []).add(b);
+      area.spellings.add(label);
+      area.streets
+          .putIfAbsent('${_n.street(first.street)}|$zone', () => [])
+          .add(b);
     }
 
     final result = [
@@ -67,16 +76,9 @@ class DeliveryGroupingService {
         AreaGroup(
           key: a.key,
           kind: a.kind,
-          label: a.label,
+          label: _bestSpelling(a.spellings),
           city: a.city,
-          streets: [
-            for (final MapEntry(:key, :value) in a.streets.entries)
-              StreetGroup(
-                key: '${a.key}|$key',
-                label: _streetLabel(value.first),
-                buildings: value, // already in door-number order
-              ),
-          ]..sort((x, y) => _n.street(x.label).compareTo(_n.street(y.label))),
+          streets: _streets(a),
         ),
     ];
     return result..sort(
@@ -89,14 +91,52 @@ class DeliveryGroupingService {
     );
   }
 
+  /// Street cards of an area, by name then postal zone. A street name that
+  /// appears in two zones of the area gets the zone in its label.
+  static List<StreetGroup> _streets(_AreaDraft a) {
+    final names = <String, int>{};
+    for (final k in a.streets.keys) {
+      final name = k.substring(0, k.lastIndexOf('|'));
+      names[name] = (names[name] ?? 0) + 1;
+    }
+    final streets = [
+      for (final MapEntry(:key, :value) in a.streets.entries)
+        (key, value, key.substring(0, key.lastIndexOf('|'))),
+    ]..sort((x, y) => x.$1.compareTo(y.$1));
+    return [
+      for (final (key, buildings, name) in streets)
+        StreetGroup(
+          key: '${a.key}|$key',
+          label:
+              names[name]! > 1
+                  ? '${_streetLabel(buildings.first)} · '
+                      '${key.substring(key.lastIndexOf('|') + 1)}'
+                  : _streetLabel(buildings.first),
+          buildings: buildings, // already in door-number order
+        ),
+    ];
+  }
+
+  /// 'Bairro Alto' over 'bº alto' / 'Alto'; ties broken alphabetically so
+  /// the label never depends on input order.
+  static String _bestSpelling(Iterable<String> spellings) =>
+      (spellings.toList()..sort((a, b) {
+            final pa = a.startsWith('Bairro ') ? 0 : 1;
+            final pb = b.startsWith('Bairro ') ? 0 : 1;
+            return pa != pb ? pa - pb : a.compareTo(b);
+          }))
+          .first;
+
   /// Street + postal zone + city: the same street name in another town or
   /// zone is a different street.
   static String _streetKey(Parcel p) =>
       '${_n.street(p.street)}|${_zone(p.postalCode)}|${_n.city(p.city)}';
 
-  /// 'Bairro Alto', 'bº alto' and 'Alto' are the same bairro.
-  static String _bairroKey(String bairro) =>
-      _n.text(bairro).replaceFirst(RegExp(r'^(?:BAIRRO|B)\s+'), '');
+  /// 'Bairro da Boavista', 'bº boavista' and 'Boavista' are the same bairro.
+  static String _bairroKey(String bairro) => _n
+      .text(bairro)
+      .replaceFirst(RegExp(r'^(?:BAIRRO|B)\s+'), '')
+      .replaceFirst(RegExp(r'^(?:DA|DE|DO|DAS|DOS)\s+'), '');
 
   /// First 4 digits of a valid PT postal code, else null.
   static String? _zone(String postalCode) =>
@@ -243,12 +283,14 @@ class _AddressOrder implements Comparable<_AddressOrder> {
 }
 
 class _AreaDraft {
-  _AreaDraft(this.key, this.kind, this.label, this.city);
+  _AreaDraft(this.key, this.kind, this.city);
   final String key;
   final AreaKind kind;
-  String label;
   final String city;
 
-  /// Normalised street → buildings, in insertion (door-number) order.
+  /// Every label the area's buildings gave; the best one is shown.
+  final spellings = <String>{};
+
+  /// Normalised street | postal zone → buildings, in door-number order.
   final streets = <String, List<BuildingGroup>>{};
 }

@@ -60,7 +60,7 @@ void main() {
       () => parcels.watchByBatch('b1'),
     ).thenAnswer((_) => Stream.value([ana, rui]));
     when(
-      () => grouping.groupByArea(any()),
+      () => grouping.groupByArea(any(), batch: any(named: 'batch')),
     ).thenAnswer((i) => groupsOf(i.positionalArguments.first as List<Parcel>));
   });
 

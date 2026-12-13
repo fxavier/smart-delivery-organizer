@@ -125,7 +125,10 @@ class DeliveryGroupsCubit extends Cubit<DeliveryGroupsState> {
     emit(
       DeliveryGroupsState(
         status: GroupsStatus.ready,
-        groups: _grouping.groupByArea(_parcels.where(matches).toList()),
+        groups: _grouping.groupByArea(
+          _parcels.where(matches).toList(),
+          batch: _parcels,
+        ),
         totalParcels: _parcels.length,
         query: query,
         statusFilter: status,

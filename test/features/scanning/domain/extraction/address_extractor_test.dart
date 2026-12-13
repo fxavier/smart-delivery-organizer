@@ -238,10 +238,36 @@ void main() {
       expect(a.neighbourhood('Rua A 10, Bairro Azul'), 'Bairro Azul');
     });
 
+    test('keeps names starting with N, Lt or Nr (review B2)', () {
+      expect(
+        a.neighbourhood('Bairro de Nossa Senhora'),
+        'Bairro de Nossa Senhora',
+      );
+      expect(a.neighbourhood('Bairro do Norte'), 'Bairro do Norte');
+      expect(a.neighbourhood('Bairro Santo Nome'), 'Bairro Santo Nome');
+      expect(a.neighbourhood('Bairro Alto Novo'), 'Bairro Alto Novo');
+      expect(a.neighbourhood('Bairro Ltda Velha'), 'Bairro Ltda Velha');
+      expect(a.neighbourhood('Bairro Nrb'), 'Bairro Nrb');
+      expect(a.neighbourhood('Bairro Norte n.º 3'), 'Bairro Norte');
+      expect(a.neighbourhood('Bairro Norte Lt. 3'), 'Bairro Norte');
+      expect(a.neighbourhood('Bairro Norte nr 3'), 'Bairro Norte');
+    });
+
+    test('Bº followed by a number is not a bairro (review M2)', () {
+      expect(a.neighbourhood('Rua A, Bº 3'), isNull);
+      expect(a.isNeighbourhoodLine('Bº 3'), isFalse);
+    });
+
     test('ignores lines without a bairro', () {
       expect(a.neighbourhood('Rua do Bairro 10'), isNull);
       expect(a.neighbourhood('Bairro'), isNull);
       expect(a.neighbourhood('Ana Bairro Silva'), isNull);
+    });
+
+    test('floor after an inline bairro is kept (review M1)', () {
+      final s = a.parse('Rua A 5, Bairro Y 2º Esq')!;
+      expect((s.street, s.buildingNumber), ('Rua A', '5'));
+      expect(s.remainder, '2º Esq');
     });
 
     test('a bairro after the street is not read as door or floor', () {

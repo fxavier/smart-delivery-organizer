@@ -41,7 +41,9 @@ void main() {
     when(
       () => parcels.watchByBatch('b1'),
     ).thenAnswer((_) => Stream.value([ana]));
-    when(() => grouping.groupByArea(any())).thenReturn([
+    when(
+      () => grouping.groupByArea(any(), batch: any(named: 'batch')),
+    ).thenReturn([
       area([
         BuildingGroup(
           key: 'bd1',
@@ -109,7 +111,9 @@ void main() {
     when(
       () => parcels.watchByBatch('b1'),
     ).thenAnswer((_) => Stream.value([parcel('1')]));
-    when(() => grouping.groupByArea(any())).thenAnswer((i) {
+    when(
+      () => grouping.groupByArea(any(), batch: any(named: 'batch')),
+    ).thenAnswer((i) {
       final ps = i.positionalArguments.first as List<Parcel>;
       final buildings = [
         for (final p in ps)
