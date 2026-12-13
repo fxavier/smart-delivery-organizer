@@ -187,19 +187,26 @@ class _Stat extends StatelessWidget {
     return Card(
       color: highlight ? scheme.errorContainer : null,
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, size: 18),
+                Icon(
+                  icon,
+                  size: 20,
+                  color: highlight ? scheme.onErrorContainer : scheme.primary,
+                ),
                 const SizedBox(width: 6),
                 Text(label, style: text.labelLarge),
               ],
             ),
             const SizedBox(height: 4),
-            Text('$value', style: text.headlineMedium),
+            Text(
+              '$value',
+              style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700),
+            ),
             if (note != null) Text(note!, style: text.bodySmall),
           ],
         ),
