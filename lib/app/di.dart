@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
 
@@ -29,7 +30,9 @@ Future<void> configureDependencies({AppDatabase? database}) async {
       streetsTsv: await rootBundle.loadString('assets/geo/coimbra_streets.tsv'),
       placesTsv: await rootBundle.loadString('assets/geo/coimbra_places.tsv'),
     );
-  } on Object catch (_) {}
+  } on Object catch (e) {
+    debugPrint('Street positions not loaded: $e');
+  }
   getIt
     ..registerSingleton<AppDatabase>(
       database ?? AppDatabase(),

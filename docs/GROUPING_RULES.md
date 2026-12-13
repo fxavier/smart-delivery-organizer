@@ -67,8 +67,11 @@ Data: `assets/geo/coimbra_streets.tsv` (municipality, street, lat, lon; only
 streets whose name, across all named ways including tracks and footpaths, is
 one cluster no wider than 2 km in its municipality) and
 `assets/geo/coimbra_places.tsv` (locality → municipality, from municipality,
-parish and place names; a name also used outside the district or in two
-municipalities, after normalisation, is left out). The app treats two
+parish and place names; a name used, at the same or a higher rank, outside
+the district or in two municipalities, after normalisation, is left out).
+Known gap: a few kept names (Lousã, Penacova, Tábua, Pomares, Bom Sucesso)
+also exist outside the district at a lower rank, so a label from, say, Lousa
+(Castelo Branco) would be looked up in Lousã. The app treats two
 localities that normalise alike in different municipalities as unknown.
 Streets of the `Sem bairro` area are never located: that area has no city in
 its key, so one street card may mix localities. Both are built by `tool/geo/build_coimbra_streets.py` from the
