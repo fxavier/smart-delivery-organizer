@@ -67,7 +67,7 @@ class DeliveryGroupingService {
       );
       area.spellings.add(label);
       area.streets
-          .putIfAbsent('${_n.street(first.street)}|$zone', () => [])
+          .putIfAbsent('${_n.street(first.street)}|${zone ?? ''}', () => [])
           .add(b);
     }
 
@@ -91,28 +91,38 @@ class DeliveryGroupingService {
     );
   }
 
-  /// Street cards of an area, by name then postal zone. A street name that
-  /// appears in two zones of the area gets the zone in its label.
+  /// Street cards of an area, by name then postal zone (no zone last). A
+  /// street name that appears in two zones of the area gets the zone in its
+  /// label.
   static List<StreetGroup> _streets(_AreaDraft a) {
-    final names = <String, int>{};
-    for (final k in a.streets.keys) {
-      final name = k.substring(0, k.lastIndexOf('|'));
-      names[name] = (names[name] ?? 0) + 1;
-    }
     final streets = [
       for (final MapEntry(:key, :value) in a.streets.entries)
-        (key, value, key.substring(0, key.lastIndexOf('|'))),
-    ]..sort((x, y) => x.$1.compareTo(y.$1));
+        (
+          key: key,
+          name: key.substring(0, key.lastIndexOf('|')),
+          zone: key.substring(key.lastIndexOf('|') + 1),
+          buildings: value,
+        ),
+    ]..sort((x, y) {
+      final c = x.name.compareTo(y.name);
+      if (c != 0) return c;
+      if (x.zone.isEmpty != y.zone.isEmpty) return x.zone.isEmpty ? 1 : -1;
+      return x.zone.compareTo(y.zone);
+    });
+    final perName = <String, int>{};
+    for (final s in streets) {
+      perName[s.name] = (perName[s.name] ?? 0) + 1;
+    }
     return [
-      for (final (key, buildings, name) in streets)
+      for (final s in streets)
         StreetGroup(
-          key: '${a.key}|$key',
+          key: '${a.key}|${s.key}',
           label:
-              names[name]! > 1
-                  ? '${_streetLabel(buildings.first)} · '
-                      '${key.substring(key.lastIndexOf('|') + 1)}'
-                  : _streetLabel(buildings.first),
-          buildings: buildings, // already in door-number order
+              perName[s.name]! > 1
+                  ? '${_streetLabel(s.buildings.first)} · '
+                      '${s.zone.isEmpty ? 'sem código postal' : s.zone}'
+                  : _streetLabel(s.buildings.first),
+          buildings: s.buildings, // already in door-number order
         ),
     ];
   }

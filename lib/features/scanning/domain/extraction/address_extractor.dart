@@ -80,10 +80,11 @@ class AddressExtractor {
 
   bool isStreetLine(String line) => streetTypeAt(line.trim()) != null;
 
-  // 'Bairro X', 'Bº X', 'B.º X' at the start of a comma-separated part; the
-  // name starts with a letter ('Bº 3' is a door number, not a bairro).
+  // 'Bairro X', 'Bº X', 'B.º X' at the start of a comma-separated part. The
+  // name starts with a letter or is a date ('25 de Abril', '1º de Maio'):
+  // 'Bº 3' is a door number, not a bairro.
   static final _bairro = RegExp(
-    r'^(?:bairro|b\.?\s*[º°])\s+(\p{L}.*)$',
+    r'^(?:bairro|b\.?\s*[º°])\s+((?:\p{L}|\d{1,2}\s*[º°ª]?\s+de\s).*)$',
     caseSensitive: false,
     unicode: true,
   );

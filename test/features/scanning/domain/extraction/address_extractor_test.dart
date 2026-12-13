@@ -253,6 +253,11 @@ void main() {
       expect(a.neighbourhood('Bairro Norte nr 3'), 'Bairro Norte');
     });
 
+    test('bairros named after a date are read (review 2)', () {
+      expect(a.neighbourhood('Bairro 25 de Abril'), 'Bairro 25 de Abril');
+      expect(a.neighbourhood('Bairro 1º de Maio, Lote 3'), 'Bairro 1º de Maio');
+    });
+
     test('Bº followed by a number is not a bairro (review M2)', () {
       expect(a.neighbourhood('Rua A, Bº 3'), isNull);
       expect(a.isNeighbourhoodLine('Bº 3'), isFalse);

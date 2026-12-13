@@ -143,6 +143,25 @@ void main() {
     ]);
   });
 
+  test('a street without postal code never shows "null" (review 2)', () {
+    final areas = service.groupByArea([
+      parcel('1', buildingId: 'a', postal: '1100-001', neighbourhood: 'B X'),
+      parcel('2', buildingId: 'b', postal: '', neighbourhood: 'B X'),
+    ]);
+    expect(streets(areas.single), [
+      'Rua da Sofia · 1100',
+      'Rua da Sofia · sem código postal',
+    ]);
+  });
+
+  test('streets sort by name, then zone (review 2)', () {
+    final areas = service.groupByArea([
+      parcel('1', buildingId: 'a', street: 'Rua A B'),
+      parcel('2', buildingId: 'b', street: 'Rua A'),
+    ]);
+    expect(streets(areas.single), ['Rua A', 'Rua A B']);
+  });
+
   test('the street bairro is not borrowed across postal zones', () {
     final areas = service.groupByArea([
       parcel('1', buildingId: 'x', neighbourhood: 'Bairro Azul'),
