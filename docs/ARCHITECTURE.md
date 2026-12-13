@@ -72,7 +72,7 @@ Shared pure-Dart logic used across features:
 | `BuildingRepository` | lazy singleton | `BuildingRepositoryImpl` |
 | `DeliveryBatchRepository` | lazy singleton | `DeliveryBatchRepositoryImpl` |
 | `ScanLogRepository` | lazy singleton | `ScanLogRepositoryImpl` |
-| `DeliveryGroupingService` | lazy singleton | `const DeliveryGroupingService()` |
+| `DeliveryGroupingService` | lazy singleton | `DeliveryGroupingService(positions: …)`; street tables loaded from `assets/geo/` at start-up, `StreetPositions.empty` if loading fails |
 | `ParcelDataExtractor` | lazy singleton | `const ParcelDataExtractor()` |
 | `OcrService` | lazy singleton (disposed on reset) | `MlKitOcrService` |
 
@@ -88,11 +88,12 @@ runs the real wiring against an in-memory database.
 ## Routing (`lib/app/router.dart`)
 
 Named routes, resolved in `onGenerateRoute`. An unknown name, or a route whose
-argument has the wrong type, falls back to the dashboard.
+argument has the wrong type, is a programming error: it throws
+`ArgumentError`.
 
 | Route | Name | Argument | Screen |
 | --- | --- | --- | --- |
-| `Routes.dashboard` | `/` | — | `DashboardScreen` (initial route; also the fallback) |
+| `Routes.dashboard` | `/` | — | `DashboardScreen` (initial route) |
 | `Routes.scanner` | `/scanner` | — | `ScannerPage` (built from `getIt`: OCR service, extractor, parcel and scan-log repositories) |
 | `Routes.confirmParcel` | `/parcel/confirm` | `ScanDraft` | `ParcelConfirmationScreen` |
 | `Routes.parcelDetails` | `/parcel` | `String` parcel id | `ParcelDetailsScreen` |

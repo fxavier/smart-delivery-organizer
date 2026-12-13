@@ -18,6 +18,7 @@ Parcel**.
 
 | Document | Contents |
 | --- | --- |
+| [docs/DOCUMENTACAO_TECNICA.md](docs/DOCUMENTACAO_TECNICA.md) | Technical overview of the whole system (pt-PT); start here |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layers, features, dependency injection, routing, database schema |
 | [docs/DOMAIN_MODEL.md](docs/DOMAIN_MODEL.md) | Entities, invariants, status rules, building identity |
 | [docs/SCANNING_WORKFLOW.md](docs/SCANNING_WORKFLOW.md) | Barcode, label photo, OCR, extraction heuristics and their limits |
@@ -47,14 +48,14 @@ Android:
 | Kotlin Gradle plugin | 2.1.0 | mobile_scanner 7.5.1 uses the Kotlin 2 `compilerOptions` DSL |
 | Android Gradle Plugin | 8.9.1 | Required by androidx.camera 1.6.1 |
 | Gradle | 8.11.1 | Wrapper in `android/gradle/wrapper` |
+| NDK | 27.0.12077973 | Required by the camera and ML Kit plugins (`android/app/build.gradle.kts`) |
 | compileSdk | 36 | Required by androidx.camera 1.6.1 |
 | minSdk | 23 | ML Kit and mobile_scanner |
 | Java/JVM target | 11 | `android/app/build.gradle.kts` |
 
-iOS: the Podfile sets `platform :ios, '15.5'`, the minimum for Google ML Kit.
-The Xcode project and `AppFrameworkInfo.plist` still say 12.0 (see
-[IMPLEMENTATION_STATUS](docs/IMPLEMENTATION_STATUS.md)). The iOS build has not
-been verified yet.
+iOS: the Podfile, `IPHONEOS_DEPLOYMENT_TARGET` and `MinimumOSVersion` all
+target 15.5, the minimum for Google ML Kit. The iOS build has not been
+verified yet.
 
 Camera permission:
 

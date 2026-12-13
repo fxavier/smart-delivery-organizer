@@ -1,7 +1,5 @@
 # Implementation status
 
-Branch `feat/mvp-integration`, with the `feat/scanner` branch merged.
-
 Legend:
 
 - `[x]` done and covered by automated tests
