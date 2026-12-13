@@ -400,3 +400,29 @@ flutter build apk --release
 | Prédio reatribuído | Editar a morada depois volta a calcular o prédio e desfaz a reatribuição manual |
 
 Lista completa: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
+
+## 14. Diagramas
+
+Em [docs/diagrams/](diagrams/). Cada `.drawio.png` traz o diagrama embutido:
+abre-se no draw.io e fica editável. O `.drawio` ao lado é a fonte.
+
+| Diagrama | Mostra |
+| --- | --- |
+| [C4 nível 1 — contexto](diagrams/01-c4-contexto.drawio.png) | Estafeta, app e sistemas externos (etiqueta, telemóvel, ML Kit, OpenStreetMap) |
+| [C4 nível 2 — contentores](diagrams/02-c4-contentores.drawio.png) | App, plugins, SQLite e dados geográficos no telemóvel; gerador na máquina de desenvolvimento |
+| [C4 nível 3 — componentes](diagrams/03-c4-componentes.drawio.png) | Ecrãs/Cubits, serviços de domínio, adaptadores e plataforma, com dependências |
+| [Arquitetura de alto nível](diagrams/04-arquitetura-alto-nivel.drawio.png) | Camadas e regra de dependência; composição em `di.dart` |
+| [Arquitetura de baixo nível](diagrams/05-arquitetura-baixo-nivel.drawio.png) | Classes por funcionalidade × camada e dependências entre funcionalidades |
+| [Fluxo de dados](diagrams/06-fluxo-de-dados.drawio.png) | Da etiqueta ao ecrã de grupos, com os armazenamentos (SQLite, registos, foto temporária, assets) |
+| [Sequência de leitura](diagrams/07-sequencia-leitura.drawio.png) | Chamadas entre ecrã, Cubit, câmaras, OCR, extrator e repositórios |
+| [Classes — domínio](diagrams/08-classes-dominio.drawio.png) | Parcel, ParcelDraft, Building, DeliveryBatch, ScanLog, validador, chave do prédio |
+| [Classes — agrupamento](diagrams/09-classes-agrupamento.drawio.png) | DeliveryGroupingService, StreetPositions e a hierarquia AreaGroup → FloorGroup |
+| [Classes — portas e adaptadores](diagrams/10-classes-portas-adaptadores.drawio.png) | Interfaces do domínio e implementações drift / plugins |
+| [Classes — leitura e extração](diagrams/11-classes-leitura.drawio.png) | ScannerCubit, ScannerState, OcrResult, extratores, ExtractedParcelData |
+| [Modelo de dados (ERD)](diagrams/12-modelo-dados-erd.drawio.png) | Tabelas SQLite v2, chaves, índices e regras de apagamento |
+| [Máquinas de estados](diagrams/13-maquinas-de-estados.drawio.png) | Estados da encomenda e do leitor |
+| [Fluxograma do agrupamento](diagrams/14-fluxograma-agrupamento.drawio.png) | Decisão da área de cada prédio e ordem de entrega |
+
+Os diagramas descrevem o código em `main` à data da sua criação; ao mudar a
+arquitetura, editar o `.drawio` correspondente e exportar de novo
+(`drawio -x -f png -e -s 2 -o X.drawio.png X.drawio`).
