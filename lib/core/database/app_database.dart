@@ -42,12 +42,13 @@ class AppDatabase extends _$AppDatabase {
   final DateTime Function() _clock;
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
+      if (from < 2) await m.addColumn(parcels, parcels.neighbourhood);
       // Pattern for future versions: bump [schemaVersion], then apply each
       // step in order so any older install reaches the latest schema, e.g.
       //   if (from < 2) await m.addColumn(parcels, parcels.someNewColumn);

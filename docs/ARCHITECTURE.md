@@ -133,7 +133,7 @@ Drift over SQLite (`drift_flutter`). The file is `smart_delivery.sqlite` in the
 app documents directory. Defined in `core/database/app_database.dart` and
 `core/database/tables/`.
 
-### Schema (version 1)
+### Schema (version 2)
 
 **delivery_batches**
 
@@ -163,6 +163,7 @@ app documents directory. Defined in `core/database/app_database.dart` and
 | recipient_name, street, building_number, postal_code, city | TEXT | as confirmed by the courier |
 | floor | TEXT NULL | canonical form (see DOMAIN_MODEL) |
 | apartment, entrance | TEXT NULL | |
+| neighbourhood | TEXT NULL | bairro, display form (added in v2) |
 | status | TEXT | `ParcelStatus` enum name |
 | scanned_at | INTEGER | unix seconds |
 | requires_review | BOOLEAN | default false |
@@ -208,10 +209,11 @@ Indexes: `parcels_batch_id_idx (batch_id)` and `parcels_building_id_idx
 
 ### Migrations
 
-`schemaVersion` is 1. `onUpgrade` is empty and holds a comment with the
-pattern to follow (`if (from < 2) …`). Version 1 was changed in place several
-times during development, before any release. Development installs built
-from earlier commits must be wiped (uninstall or clear data).
+`schemaVersion` is 2. Version 2 adds the nullable `parcels.neighbourhood`
+column (`if (from < 2) addColumn`); `test/core/database/app_database_test.dart`
+upgrades a real v1 file and checks the column and existing rows. Version 1
+was changed in place several times during development, before any release:
+installs built before the v1 freeze must still be wiped.
 
 Before the first release that changes the schema, take a schema snapshot with
 `dart run drift_dev make-migrations` and add migration tests. This has not

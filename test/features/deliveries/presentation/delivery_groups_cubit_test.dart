@@ -23,13 +23,29 @@ void main() {
     status: ParcelStatus.delivered,
   );
 
-  List<BuildingGroup> groupsOf(List<Parcel> list) => [
+  List<AreaGroup> groupsOf(List<Parcel> list) => [
     if (list.isNotEmpty)
-      BuildingGroup(
-        key: 'bd1',
-        buildingId: 'bd1',
-        addressLabel: 'Rua da Sofia 10',
-        floors: [FloorGroup(floor: '2', label: '2.º Andar', parcels: list)],
+      AreaGroup(
+        key: 'Z|3000|COIMBRA',
+        kind: AreaKind.postalZone,
+        label: 'Zona postal 3000',
+        city: 'Coimbra',
+        streets: [
+          StreetGroup(
+            key: 's',
+            label: 'Rua da Sofia',
+            buildings: [
+              BuildingGroup(
+                key: 'bd1',
+                buildingId: 'bd1',
+                addressLabel: 'Rua da Sofia 10',
+                floors: [
+                  FloorGroup(floor: '2', label: '2.º Andar', parcels: list),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
   ];
 
@@ -44,7 +60,7 @@ void main() {
       () => parcels.watchByBatch('b1'),
     ).thenAnswer((_) => Stream.value([ana, rui]));
     when(
-      () => grouping.group(any()),
+      () => grouping.groupByArea(any()),
     ).thenAnswer((i) => groupsOf(i.positionalArguments.first as List<Parcel>));
   });
 
@@ -82,6 +98,30 @@ void main() {
             groups: groupsOf([rui]),
             totalParcels: 2,
             query: 'conceicao',
+          ),
+        ],
+  );
+
+  blocTest<DeliveryGroupsCubit, DeliveryGroupsState>(
+    'search matches the bairro',
+    setUp: () {
+      when(() => parcels.watchByBatch('b1')).thenAnswer(
+        (_) => Stream.value([ana, parcel('3', neighbourhood: 'Bairro Azul')]),
+      );
+    },
+    build: build,
+    act: (c) async {
+      await pumpEventQueue();
+      c.search('azul');
+    },
+    skip: 1,
+    expect:
+        () => [
+          DeliveryGroupsState(
+            status: GroupsStatus.ready,
+            groups: groupsOf([parcel('3', neighbourhood: 'Bairro Azul')]),
+            totalParcels: 2,
+            query: 'azul',
           ),
         ],
   );

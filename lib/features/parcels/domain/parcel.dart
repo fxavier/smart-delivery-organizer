@@ -19,6 +19,7 @@ class ParcelDraft extends Equatable {
     this.floor,
     this.apartment,
     this.entrance,
+    this.neighbourhood,
     this.requiresReview = false,
   });
 
@@ -32,6 +33,9 @@ class ParcelDraft extends Equatable {
   final String? floor;
   final String? apartment;
   final String? entrance;
+
+  /// Bairro / urbanização, when known. Groups nearby streets together.
+  final String? neighbourhood;
   final bool requiresReview;
 
   /// Same draft with another floor and apartment (both may become null).
@@ -47,6 +51,7 @@ class ParcelDraft extends Equatable {
         floor: floor,
         apartment: apartment,
         entrance: entrance,
+        neighbourhood: neighbourhood,
         requiresReview: requiresReview,
       );
 
@@ -62,6 +67,7 @@ class ParcelDraft extends Equatable {
     floor,
     apartment,
     entrance,
+    neighbourhood,
     requiresReview,
   ];
 }
@@ -79,6 +85,7 @@ class Parcel extends Equatable {
     this.floor,
     this.apartment,
     this.entrance,
+    this.neighbourhood,
     required this.status,
     required this.scannedAt,
     required this.requiresReview,
@@ -97,6 +104,9 @@ class Parcel extends Equatable {
   final String? floor;
   final String? apartment;
   final String? entrance;
+
+  /// Bairro / urbanização, when known. Groups nearby streets together.
+  final String? neighbourhood;
   final ParcelStatus status;
   final DateTime scannedAt;
   final bool requiresReview;
@@ -116,6 +126,7 @@ class Parcel extends Equatable {
     floor: floor,
     apartment: apartment,
     entrance: entrance,
+    neighbourhood: neighbourhood,
     requiresReview: requiresReview,
   );
 
@@ -131,6 +142,7 @@ class Parcel extends Equatable {
     floor: floor,
     apartment: apartment,
     entrance: entrance,
+    neighbourhood: neighbourhood,
     status: status ?? this.status,
     scannedAt: scannedAt,
     requiresReview: requiresReview,
@@ -151,6 +163,7 @@ class Parcel extends Equatable {
     floor,
     apartment,
     entrance,
+    neighbourhood,
     status,
     scannedAt,
     requiresReview,

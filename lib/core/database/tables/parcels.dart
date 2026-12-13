@@ -25,6 +25,7 @@ class Parcels extends Table {
   TextColumn get floor => text().nullable()();
   TextColumn get apartment => text().nullable()();
   TextColumn get entrance => text().nullable()();
+  TextColumn get neighbourhood => text().nullable()(); // schema v2
   TextColumn get status => textEnum<ParcelStatus>()();
   DateTimeColumn get scannedAt => dateTime()();
   BoolColumn get requiresReview =>

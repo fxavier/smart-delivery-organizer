@@ -3,11 +3,109 @@ import '../../../parcels/domain/floor.dart';
 import '../../../parcels/domain/parcel.dart';
 import 'delivery_group.dart';
 
-/// Groups a batch's parcels into Building → Floor → Parcel. Pure Dart.
+/// Groups a batch's parcels into Area (bairro) → Street → Building → Floor →
+/// Parcel. Pure Dart.
 class DeliveryGroupingService {
   const DeliveryGroupingService();
 
   static const _n = AddressNormalizer();
+
+  /// Area → Street → Building. A building is never split: its area comes
+  /// from the first of its parcels with a bairro. Without one, the bairro
+  /// another parcel in this batch gives for the same street (and postal
+  /// zone) is used; otherwise the 4-digit postal zone; otherwise 'Sem
+  /// bairro'.
+  List<AreaGroup> groupByArea(List<Parcel> parcels) {
+    final buildings = group(parcels);
+    final streetBairro = <String, String>{};
+    for (final p in parcels) {
+      final b = p.neighbourhood?.trim() ?? '';
+      if (b.isNotEmpty) streetBairro.putIfAbsent(_streetKey(p), () => b);
+    }
+
+    final areas = <String, _AreaDraft>{};
+    for (final b in buildings) {
+      final all = [for (final f in b.floors) ...f.parcels];
+      final first = all.first;
+      final bairro =
+          all
+              .map((p) => p.neighbourhood?.trim() ?? '')
+              .where((s) => s.isNotEmpty)
+              .firstOrNull ??
+          streetBairro[_streetKey(first)];
+      final zone = _zone(first.postalCode);
+      final city = first.city.trim();
+      final (kind, key, label) = switch ((bairro, zone)) {
+        (final String bairro, _) => (
+          AreaKind.neighbourhood,
+          'B|${_bairroKey(bairro)}|${_n.city(city)}',
+          bairro,
+        ),
+        (null, final String zone) => (
+          AreaKind.postalZone,
+          'Z|$zone|${_n.city(city)}',
+          'Zona postal $zone',
+        ),
+        (null, null) => (AreaKind.unknown, 'U', 'Sem bairro'),
+      };
+      final area = areas.putIfAbsent(
+        key,
+        () =>
+            _AreaDraft(key, kind, label, kind == AreaKind.unknown ? '' : city),
+      );
+      // Prefer the full spelling ('Bairro Alto') over 'bº alto' / 'Alto'.
+      if (kind == AreaKind.neighbourhood &&
+          !area.label.startsWith('Bairro ') &&
+          label.startsWith('Bairro ')) {
+        area.label = label;
+      }
+      area.streets.putIfAbsent(_n.street(first.street), () => []).add(b);
+    }
+
+    final result = [
+      for (final a in areas.values)
+        AreaGroup(
+          key: a.key,
+          kind: a.kind,
+          label: a.label,
+          city: a.city,
+          streets: [
+            for (final MapEntry(:key, :value) in a.streets.entries)
+              StreetGroup(
+                key: '${a.key}|$key',
+                label: _streetLabel(value.first),
+                buildings: value, // already in door-number order
+              ),
+          ]..sort((x, y) => _n.street(x.label).compareTo(_n.street(y.label))),
+        ),
+    ];
+    return result..sort(
+      (x, y) =>
+          x.kind != y.kind
+              ? x.kind.index.compareTo(y.kind.index)
+              : _n.text(x.label) != _n.text(y.label)
+              ? _n.text(x.label).compareTo(_n.text(y.label))
+              : x.key.compareTo(y.key),
+    );
+  }
+
+  /// Street + postal zone + city: the same street name in another town or
+  /// zone is a different street.
+  static String _streetKey(Parcel p) =>
+      '${_n.street(p.street)}|${_zone(p.postalCode)}|${_n.city(p.city)}';
+
+  /// 'Bairro Alto', 'bº alto' and 'Alto' are the same bairro.
+  static String _bairroKey(String bairro) =>
+      _n.text(bairro).replaceFirst(RegExp(r'^(?:BAIRRO|B)\s+'), '');
+
+  /// First 4 digits of a valid PT postal code, else null.
+  static String? _zone(String postalCode) =>
+      _n.postalCode(postalCode)?.substring(0, 4);
+
+  static String _streetLabel(BuildingGroup b) {
+    final street = b.floors.first.parcels.first.street.trim();
+    return street.isEmpty ? 'Sem rua' : street;
+  }
 
   List<BuildingGroup> group(List<Parcel> parcels) {
     final byKey = <String, List<Parcel>>{};
@@ -142,4 +240,15 @@ class _AddressOrder implements Comparable<_AddressOrder> {
     }
     return 0;
   }
+}
+
+class _AreaDraft {
+  _AreaDraft(this.key, this.kind, this.label, this.city);
+  final String key;
+  final AreaKind kind;
+  String label;
+  final String city;
+
+  /// Normalised street → buildings, in insertion (door-number) order.
+  final streets = <String, List<BuildingGroup>>{};
 }

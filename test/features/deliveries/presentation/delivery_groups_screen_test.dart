@@ -10,6 +10,23 @@ import 'package:smart_delivery_organizer/features/parcels/domain/parcel.dart';
 
 import '../../parcels/presentation/test_doubles.dart';
 
+AreaGroup area(
+  List<BuildingGroup> buildings, {
+  String street = 'Rua da Sofia',
+}) => AreaGroup(
+  key: 'B|AZUL|COIMBRA',
+  kind: AreaKind.neighbourhood,
+  label: 'Bairro Azul',
+  city: 'Coimbra',
+  streets: [
+    StreetGroup(
+      key: 'B|AZUL|COIMBRA|$street',
+      label: street,
+      buildings: buildings,
+    ),
+  ],
+);
+
 void main() {
   setUpAll(registerFallbacks);
 
@@ -24,15 +41,17 @@ void main() {
     when(
       () => parcels.watchByBatch('b1'),
     ).thenAnswer((_) => Stream.value([ana]));
-    when(() => grouping.group(any())).thenReturn([
-      BuildingGroup(
-        key: 'bd1',
-        buildingId: 'bd1',
-        addressLabel: 'Rua da Sofia 10, 3000-123 Coimbra',
-        floors: [
-          FloorGroup(floor: '2', label: '2.º Andar', parcels: [ana]),
-        ],
-      ),
+    when(() => grouping.groupByArea(any())).thenReturn([
+      area([
+        BuildingGroup(
+          key: 'bd1',
+          buildingId: 'bd1',
+          addressLabel: 'Rua da Sofia 10, 3000-123 Coimbra',
+          floors: [
+            FloorGroup(floor: '2', label: '2.º Andar', parcels: [ana]),
+          ],
+        ),
+      ]),
     ]);
     final opened = <Object?>[];
 
@@ -55,13 +74,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Rua da Sofia 10, 3000-123 Coimbra'), findsOneWidget);
-    expect(find.text('1 encomenda'), findsOneWidget);
-    expect(find.text('Rever'), findsOneWidget);
+    // Bairro header, then the collapsed street card.
+    expect(find.text('Bairro Azul'), findsOneWidget);
+    expect(find.text('Coimbra · 1 rua · 1 encomenda'), findsOneWidget);
+    expect(find.text('Rua da Sofia'), findsOneWidget);
+    expect(find.text('1 prédio · 1 encomenda'), findsOneWidget);
+    expect(find.text('Rever'), findsNWidgets(2)); // bairro and street
     expect(find.text('Ana Silva'), findsNothing);
 
-    await tester.tap(find.text('Rua da Sofia 10, 3000-123 Coimbra'));
+    await tester.tap(find.text('Rua da Sofia'));
     await tester.pumpAndSettle();
+    expect(find.text('N.º 10'), findsOneWidget);
     expect(find.text('2.º Andar'), findsOneWidget);
     expect(find.text('Ana Silva'), findsOneWidget);
     expect(find.text('ESQ · TN-1'), findsOneWidget);
@@ -73,7 +96,7 @@ void main() {
     Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Rua da Sofia 10, 3000-123 Coimbra'));
+    await tester.tap(find.text('Rua da Sofia'));
     await tester.pumpAndSettle();
     expect(find.text('Ana Silva'), findsNothing);
   });
@@ -86,9 +109,10 @@ void main() {
     when(
       () => parcels.watchByBatch('b1'),
     ).thenAnswer((_) => Stream.value([parcel('1')]));
-    when(() => grouping.group(any())).thenAnswer(
-      (i) => [
-        for (final p in i.positionalArguments.first as List<Parcel>)
+    when(() => grouping.groupByArea(any())).thenAnswer((i) {
+      final ps = i.positionalArguments.first as List<Parcel>;
+      final buildings = [
+        for (final p in ps)
           BuildingGroup(
             key: p.id,
             buildingId: null,
@@ -97,8 +121,9 @@ void main() {
               FloorGroup(floor: null, label: '-', parcels: [p]),
             ],
           ),
-      ],
-    );
+      ];
+      return [if (ps.isNotEmpty) area(buildings, street: 'Morada 1')];
+    });
 
     await tester.pumpWidget(
       MaterialApp(

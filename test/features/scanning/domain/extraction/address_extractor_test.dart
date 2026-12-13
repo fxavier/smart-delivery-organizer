@@ -214,4 +214,41 @@ void main() {
       },
     );
   });
+
+  group('neighbourhood', () {
+    test('reads a bairro line in display form', () {
+      expect(a.neighbourhood('Bairro da Boavista'), 'Bairro da Boavista');
+    });
+
+    test('expands the Bº and B.º abbreviations', () {
+      expect(a.neighbourhood('Bº Alto'), 'Bairro Alto');
+      expect(a.neighbourhood('B.º do Rego'), 'Bairro do Rego');
+    });
+
+    test('drops lot and door details', () {
+      expect(
+        a.neighbourhood('Bairro da Boavista, Lote 5'),
+        'Bairro da Boavista',
+      );
+      expect(a.neighbourhood('Bairro Novo 12'), 'Bairro Novo');
+      expect(a.neighbourhood('Bairro Novo Lote 3 2º Dto'), 'Bairro Novo');
+    });
+
+    test('finds a bairro after the street', () {
+      expect(a.neighbourhood('Rua A 10, Bairro Azul'), 'Bairro Azul');
+    });
+
+    test('ignores lines without a bairro', () {
+      expect(a.neighbourhood('Rua do Bairro 10'), isNull);
+      expect(a.neighbourhood('Bairro'), isNull);
+      expect(a.neighbourhood('Ana Bairro Silva'), isNull);
+    });
+
+    test('a bairro after the street is not read as door or floor', () {
+      final s = a.parse('Rua A 10 2º Esq, Bairro B')!;
+      expect((s.street, s.buildingNumber), ('Rua A', '10'));
+      expect(s.remainder, '2º Esq');
+      expect(s.ambiguousNumber, isFalse);
+    });
+  });
 }

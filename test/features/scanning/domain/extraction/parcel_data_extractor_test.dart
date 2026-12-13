@@ -299,4 +299,50 @@ void main() {
       expect(r.warnings, isEmpty);
     });
   });
+
+  group('neighbourhood', () {
+    test('reads a bairro line between street and postal code', () {
+      const text =
+          'Ana Exemplo\nRua das Flores 12 1º Dto\nBairro da Boavista\n'
+          '1000-001 Lisboa';
+      final r = x.extract(const OcrResult(fullText: text, blocks: []));
+      expect(r.neighbourhood, 'Bairro da Boavista');
+      expect(r.recipientName, 'Ana Exemplo');
+      expect((r.street, r.buildingNumber), ('Rua das Flores', '12'));
+      expect((r.floor, r.apartment), ('1', 'DTO'));
+      expect(r.warnings, isEmpty);
+    });
+
+    test('a bairro line above the street is not the recipient', () {
+      const text = 'Ana Exemplo\nBairro Alto\nRua da Rosa 5\n1200-001 Lisboa';
+      final r = x.extract(const OcrResult(fullText: text, blocks: []));
+      expect(r.neighbourhood, 'Bairro Alto');
+      expect(r.recipientName, 'Ana Exemplo');
+    });
+
+    test('a bairro on the street line', () {
+      const text = 'Ana Exemplo\nRua A 10, Bairro Azul\n1000-001 Lisboa';
+      final r = x.extract(const OcrResult(fullText: text, blocks: []));
+      expect(r.neighbourhood, 'Bairro Azul');
+      expect((r.street, r.buildingNumber), ('Rua A', '10'));
+      expect(r.warnings, isEmpty);
+    });
+
+    test('no bairro on the label → null, no warning', () {
+      const text = 'Ana Exemplo\nRua A 10\n1000-001 Lisboa';
+      final r = x.extract(const OcrResult(fullText: text, blocks: []));
+      expect(r.neighbourhood, isNull);
+      expect(r.warnings, isEmpty);
+    });
+
+    test("the sender's bairro is ignored", () {
+      const text =
+          'Remetente: Loja Exemplo Lda\nBairro Comercial\nRua B 1\n'
+          '4000-001 Porto\nDestinatário:\nAna Exemplo\nRua A 10\n'
+          '1000-001 Lisboa';
+      final r = x.extract(const OcrResult(fullText: text, blocks: []));
+      expect(r.neighbourhood, isNull);
+      expect(r.city, 'Lisboa');
+    });
+  });
 }

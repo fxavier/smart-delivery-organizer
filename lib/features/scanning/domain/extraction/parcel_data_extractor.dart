@@ -57,6 +57,19 @@ class ParcelDataExtractor {
       for (final i in detailLines) texts[i],
     ];
     final floors = details.map(_floors.extract).toList();
+    // Bairro: the address section only (below the name, up to 2 lines above
+    // the street, down to the postal line), so a sender's bairro is ignored.
+    final end = pc.line ?? (street == null ? null : street.line + 1);
+    final from = [
+      (name.line ?? -1) + 1,
+      (street?.line ?? end ?? 0) - 2,
+    ].reduce((a, b) => a > b ? a : b);
+    final neighbourhood =
+        end == null
+            ? null
+            : [
+              for (var i = from; i < end; i++) _address.neighbourhood(texts[i]),
+            ].nonNulls.firstOrNull;
     final used = [pc.line, street?.line, name.line, ...detailLines].nonNulls;
 
     final fields = <ExtractionField, String?>{
@@ -77,6 +90,7 @@ class ParcelDataExtractor {
       entrance:
           street?.address.entrance ??
           details.map(_address.entrance).nonNulls.firstOrNull,
+      neighbourhood: neighbourhood,
       rawText: ocr.fullText,
       warnings: [
         for (final e in _missing.entries)

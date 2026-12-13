@@ -60,7 +60,11 @@ class RecipientExtractor {
     final t = line.trim();
     if (t.isEmpty || RegExp(r'[0-9:@]').hasMatch(t)) return false;
     if (_carrierWords.hasMatch(t)) return false;
-    if (labelMarker(t) != null || _address.isStreetLine(t)) return false;
+    if (labelMarker(t) != null ||
+        _address.isStreetLine(t) ||
+        _address.isNeighbourhoodLine(t)) {
+      return false;
+    }
     final words = t.split(RegExp(r'\s+'));
     if (words.length < 2) return false;
     final isCode = t == t.toUpperCase() && words.every((w) => w.length <= 3);
