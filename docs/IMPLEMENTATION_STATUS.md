@@ -50,6 +50,11 @@ Test counts are not tracked here; run `flutter test`.
 - [x] Courier-typed floor canonicalised on save (`FloorExtractor.canonicalise`)
 - [x] `DeliveryGroupingService`: Building → Floor → Parcel, total order,
       600-parcel test
+- [x] Areas: Bairro (or postal zone) → Street → Building → Floor
+- [x] Streets ordered by proximity inside each area, offline, for Coimbra
+      district only (OpenStreetMap; 7 300 streets, 1 213 localities). Other
+      districts keep the alphabetical order. Straight-line distance, not
+      road distance. Coverage not yet checked against real labels.
 
 ### Scanning
 - [x] Linear barcodes only; scan window; value validated as a tracking number

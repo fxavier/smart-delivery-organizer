@@ -21,6 +21,8 @@ void main() {
     expect(find.text('Funciona sem internet'), findsOneWidget);
     expect(find.textContaining('apagadas logo após'), findsOneWidget);
     expect(find.textContaining('versão 9.9.9'), findsOneWidget);
+    // ODbL attribution for the street positions.
+    expect(find.textContaining('© OpenStreetMap contributors'), findsOneWidget);
 
     await tester.tap(find.text('Apagar dados'));
     await tester.pumpAndSettle();

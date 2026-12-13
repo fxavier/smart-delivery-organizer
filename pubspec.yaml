@@ -33,3 +33,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # Street positions for Coimbra district, © OpenStreetMap contributors
+    # (ODbL). Rebuild with tool/geo/build_coimbra_streets.py.
+    - assets/geo/
