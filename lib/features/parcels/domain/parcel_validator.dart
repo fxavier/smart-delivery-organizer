@@ -37,31 +37,13 @@ class ParcelValidator {
 
   final AddressNormalizer _normalizer;
 
-  static const _requiredMessages = {
-    ParcelField.recipientName: 'Indique o destinatário.',
-    ParcelField.street: 'Indique a rua.',
-    ParcelField.buildingNumber: 'Indique o número da porta.',
-    ParcelField.postalCode: 'Indique o código postal.',
-    ParcelField.city: 'Indique a localidade.',
-  };
-
+  /// No field is required; only a filled-in postal code must be well-formed.
   ParcelValidation validate(ParcelDraft draft) {
-    final required = {
-      ParcelField.recipientName: draft.recipientName,
-      ParcelField.street: draft.street,
-      ParcelField.buildingNumber: draft.buildingNumber,
-      ParcelField.postalCode: draft.postalCode,
-      ParcelField.city: draft.city,
-    };
     final errors = <ParcelField, String>{
-      for (final e in required.entries)
-        if (e.value.trim().isEmpty) e.key: _requiredMessages[e.key]!,
+      if (!_isBlank(draft.postalCode) &&
+          _normalizer.postalCode(draft.postalCode) == null)
+        ParcelField.postalCode: 'Código postal inválido (formato 0000-000).',
     };
-    if (!errors.containsKey(ParcelField.postalCode) &&
-        _normalizer.postalCode(draft.postalCode) == null) {
-      errors[ParcelField.postalCode] =
-          'Código postal inválido (formato 0000-000).';
-    }
     final warnings = <ParcelField, String>{
       if (_isBlank(draft.trackingNumber))
         ParcelField.trackingNumber: 'Sem número de seguimento.',
