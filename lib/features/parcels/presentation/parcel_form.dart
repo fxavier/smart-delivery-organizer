@@ -138,15 +138,15 @@ class _ParcelFormState extends State<ParcelForm> {
           'Número de seguimento',
           caps: TextCapitalization.characters,
         ),
-        field(ParcelField.recipientName, 'Destinatário *'),
-        field(ParcelField.street, 'Rua *'),
+        field(ParcelField.recipientName, 'Destinatário'),
+        field(ParcelField.street, 'Rua'),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
               child: field(
                 ParcelField.buildingNumber,
-                'Número *',
+                'Número',
                 caps: TextCapitalization.characters,
               ),
             ),
@@ -155,14 +155,14 @@ class _ParcelFormState extends State<ParcelForm> {
               flex: 2,
               child: field(
                 ParcelField.postalCode,
-                'Código postal *',
+                'Código postal',
                 keyboard: TextInputType.datetime,
                 hint: '0000-000',
               ),
             ),
           ],
         ),
-        field(ParcelField.city, 'Localidade *'),
+        field(ParcelField.city, 'Localidade'),
         field(
           ParcelField.neighbourhood,
           'Bairro / Urbanização',

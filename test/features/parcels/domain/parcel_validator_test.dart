@@ -30,7 +30,7 @@ void main() {
     expect(result.warnings, isEmpty);
   });
 
-  test('blank required fields are blocking errors', () {
+  test('blank fields are allowed', () {
     final result = validator.validate(
       draft(
         recipientName: ' ',
@@ -40,15 +40,8 @@ void main() {
         city: '',
       ),
     );
-    expect(result.isValid, isFalse);
-    expect(result.errors.keys, {
-      ParcelField.recipientName,
-      ParcelField.street,
-      ParcelField.buildingNumber,
-      ParcelField.postalCode,
-      ParcelField.city,
-    });
-    expect(result.errors[ParcelField.recipientName], 'Indique o destinatário.');
+    expect(result.isValid, isTrue);
+    expect(result.errors, isEmpty);
   });
 
   test('an invalid postal code blocks saving', () {
